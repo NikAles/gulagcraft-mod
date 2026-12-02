@@ -7,6 +7,8 @@ import com.gulagcraft.entity.CosmicHandEntity;
 import com.gulagcraft.entity.MilitaryVehicleEntity;
 import com.gulagcraft.entity.ModEntities;
 import com.gulagcraft.entity.WardenGuardEntity;
+import com.gulagcraft.entity.CampVendorEntity;
+import com.gulagcraft.entity.ShtefanovEntity;
 import com.gulagcraft.item.LeafletItem;
 import com.gulagcraft.item.ModArmorMaterials;
 import com.gulagcraft.item.ModItems;
@@ -67,6 +69,8 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.HashSet;
+import java.util.Set;
 
 public class GulagCraftMod implements ModInitializer {
 	public static final String MOD_ID = "gulagcraft";
@@ -74,6 +78,8 @@ public class GulagCraftMod implements ModInitializer {
 
 	private static final Map<UUID, Integer> IDLE_TICKS = new HashMap<>();
 	private static final Map<BlockPos, Integer> COAL_REGEN_TIMERS = new HashMap<>();
+	private static final Map<BlockPos, UUID> PENDING_RAILS = new HashMap<>();
+	private static final Set<BlockPos> PAID_RAILS = new HashSet<>();
 
 	private static int leafletTickCounter = 0;
 	private static int standTickCounter = 60;
@@ -164,34 +170,43 @@ public class GulagCraftMod implements ModInitializer {
 		ServerPlayNetworking.registerGlobalReceiver(SpinCasinoPayload.ID, (payload, context) -> {
 			ServerPlayerEntity player = context.player();
 			BlockPos pos = payload.pos();
-			context.server().execute(() -> handleCasinoSpin(player, pos));
+			context.server().execute(() -> {
+				if (player.squaredDistanceTo(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) <= 64
+						&& player.getWorld().getBlockState(pos).isOf(ModBlocks.GULAG_CASINO)) handleCasinoSpin(player, pos);
+			});
 		});
 
 		// Обработка покупок в Лавке Завхоза
 		ServerPlayNetworking.registerGlobalReceiver(BuyItemPayload.ID, (payload, context) -> {
 			ServerPlayerEntity player = context.player();
 			int idx = payload.itemIndex();
-			context.server().execute(() -> handleShopBuy(player, idx));
+			context.server().execute(() -> {
+				if (!player.getWorld().getEntitiesByClass(CampVendorEntity.class, player.getBoundingBox().expand(6), e -> e.isAlive()).isEmpty()) handleShopBuy(player, idx);
+			});
 		});
 
 		// Обработка квестов у Штефанова
 		ServerPlayNetworking.registerGlobalReceiver(ShtefanovQuestPayload.ID, (payload, context) -> {
 			ServerPlayerEntity player = context.player();
-			context.server().execute(() -> handleShtefanovQuest(player));
+			context.server().execute(() -> {
+				if (!player.getWorld().getEntitiesByClass(ShtefanovEntity.class, player.getBoundingBox().expand(6), e -> e.isAlive()).isEmpty()) handleShtefanovQuest(player);
+			});
 		});
 
 		// Добыча угля/камня: сброс простоя + начисление Трудодней + восстановление угольного забоя
 		PlayerBlockBreakEvents.AFTER.register((world, player, pos, state, blockEntity) -> {
-			IDLE_TICKS.put(player.getUuid(), 0);
-			if (!world.isClient && world instanceof ServerWorld sw) {
-				if (state.isOf(Blocks.COAL_ORE) || state.isOf(Blocks.DEEPSLATE_COAL_ORE)) {
+			if (!world.isClient && world instanceof ServerWorld sw && world.getRegistryKey() == World.OVERWORLD) {
+				GulagCampState camp = GulagCampState.getServerState(sw);
+				BlockPos relative = pos.subtract(camp.campCenter);
+				boolean mine = camp.campBuilt && relative.getX() >= -21 && relative.getX() <= -13
+						&& relative.getZ() >= -3 && relative.getZ() <= 5 && relative.getY() >= 0 && relative.getY() <= 4;
+				if (mine && state.isOf(Blocks.COAL_ORE)) {
 					COAL_REGEN_TIMERS.put(pos.toImmutable(), 300); // восстановится через 15 сек
-					giveLaborDays(player, 1);
-					player.sendMessage(Text.literal("§a+1 Трудодень §7(добыча угля)"), true);
-				} else if (state.isOf(Blocks.STONE)) {
-					if (world.random.nextInt(4) == 0) {
+					if (GulagSchedule.getPhase(sw.getTimeOfDay()).workShift && !player.isCreative() && !player.isSpectator()) {
+						IDLE_TICKS.put(player.getUuid(), 0);
+						stopGuardPursuit(sw, player);
 						giveLaborDays(player, 1);
-						player.sendMessage(Text.literal("§a+1 Трудодень §7(горные работы)"), true);
+						player.sendMessage(Text.literal("§a+1 Трудодень §7(добыча угля)"), true);
 					}
 				}
 			}
@@ -200,13 +215,15 @@ public class GulagCraftMod implements ModInitializer {
 		// Укладка рельсов на стройке железной дороги: сброс простоя +2 Трудодня
 		UseBlockCallback.EVENT.register((player, world, hand, hitResult) -> {
 			ItemStack held = player.getStackInHand(hand);
-			if (!world.isClient && held.isOf(Items.RAIL)) {
-				IDLE_TICKS.put(player.getUuid(), 0);
+			if (!world.isClient && world.getRegistryKey() == World.OVERWORLD && held.isOf(Items.RAIL) && !player.isCreative() && !player.isSpectator()) {
 				if (player instanceof ServerPlayerEntity sp) {
 					GulagCampState camp = GulagCampState.getServerState(sp.getServer().getOverworld());
-					if (camp.campBuilt && sp.getBlockPos().isWithinDistance(camp.campCenter, 36)) {
-						giveLaborDays(sp, 2);
-						sp.sendMessage(Text.literal("§a+2 Трудодня §7(строительство ж/д пути)"), true);
+					BlockPos target = hitResult.getBlockPos().offset(hitResult.getSide());
+					BlockPos relative = target.subtract(camp.campCenter);
+					if (camp.campBuilt && GulagSchedule.getPhase(world.getTimeOfDay()).workShift
+							&& relative.getX() == 8 && relative.getY() == 0 && relative.getZ() >= 8 && relative.getZ() <= 17
+							&& world.getBlockState(target).isAir() && !PAID_RAILS.contains(target)) {
+						PENDING_RAILS.putIfAbsent(target.toImmutable(), sp.getUuid());
 					}
 				}
 			}
@@ -217,6 +234,16 @@ public class GulagCraftMod implements ModInitializer {
 			ServerWorld overworld = server.getOverworld();
 			GulagCampState campState = GulagCampState.getServerState(overworld);
 			List<ServerPlayerEntity> players = server.getPlayerManager().getPlayerList();
+			for (Map.Entry<BlockPos, UUID> entry : PENDING_RAILS.entrySet()) {
+				ServerPlayerEntity worker = server.getPlayerManager().getPlayer(entry.getValue());
+				if (worker != null && overworld.getBlockState(entry.getKey()).isOf(Blocks.RAIL) && PAID_RAILS.add(entry.getKey())) {
+					IDLE_TICKS.put(worker.getUuid(), 0);
+					stopGuardPursuit(overworld, worker);
+					giveLaborDays(worker, 2);
+					worker.sendMessage(Text.literal("§a+2 Трудодня §7(строительство ж/д пути)"), true);
+				}
+			}
+			PENDING_RAILS.clear();
 
 			// Регенерация угольного забоя
 			if (!COAL_REGEN_TIMERS.isEmpty()) {
@@ -244,6 +271,7 @@ public class GulagCraftMod implements ModInitializer {
 					BlockPos railStart = campState.campCenter.add(8, 0, 8 + overworld.random.nextInt(10));
 					if (overworld.getBlockState(railStart).isOf(Blocks.RAIL)) {
 						overworld.setBlockState(railStart, Blocks.AIR.getDefaultState(), 3);
+						PAID_RAILS.remove(railStart);
 					}
 				}
 			}
@@ -262,7 +290,7 @@ public class GulagCraftMod implements ModInitializer {
 
 			// Контроль Надзирателей за работой / ночным режимом + усталость с кайлом
 			for (ServerPlayerEntity player : players) {
-				boolean insideCamp = campState.campBuilt && player.getBlockPos().isWithinDistance(campState.campCenter, 30);
+				boolean insideCamp = player.getWorld() == overworld && campState.campBuilt && player.getBlockPos().isWithinDistance(campState.campCenter, 30);
 				if (!player.isCreative() && !player.isSpectator() && insideCamp && phase.workShift) {
 					int idle = IDLE_TICKS.getOrDefault(player.getUuid(), 0) + 1;
 					if (idle >= 360) {
@@ -285,17 +313,9 @@ public class GulagCraftMod implements ModInitializer {
 					} else {
 						IDLE_TICKS.put(player.getUuid(), idle);
 					}
-				} else if (player.getMainHandStack().isOf(ModItems.GULAG_PICKAXE)) {
-					int ticks = IDLE_TICKS.getOrDefault(player.getUuid(), 0) + 1;
-					if (ticks >= 300) {
-						IDLE_TICKS.put(player.getUuid(), 0);
-						player.sendMessage(Text.literal("§c[Надзиратель] §fЧё встал? Норма сама себя не выполнит!"), false);
-						player.addStatusEffect(new StatusEffectInstance(StatusEffects.SLOWNESS, 100, 1));
-					} else {
-						IDLE_TICKS.put(player.getUuid(), ticks);
-					}
 				} else {
 					IDLE_TICKS.put(player.getUuid(), 0);
+					if (player.getWorld() == overworld) stopGuardPursuit(overworld, player);
 				}
 
 				// Если отбой ночью, а игрок гуляет по двору далеко от барака
@@ -409,19 +429,20 @@ public class GulagCraftMod implements ModInitializer {
 					if (overworld.random.nextBoolean()) {
 						overworld.playSound(null, soundPos, ModSounds.DISTANT_WAR, SoundCategory.AMBIENT, 2.4f, 0.95f);
 					} else {
-						overworld.playSound(null, soundPos, ModSounds.FACTORY_WORKERS, SoundCategory.AMBIENT, 2.4f, 1.0f);
-						String[] factoryYells = {
-								"§8[Вдалеке на промзоне] §7«...твою мать, опять пресс заклинило, тащи кувалду!»",
-								"§8[Вдалеке у завода] §7«...да пошли вы нахрен со своим планом, смена уже кончилась!»",
-								"§8[Вдалеке за забором] §7«...чё встали, разгружай вагоны бегом, черти!»"
-						};
-						target.sendMessage(Text.literal(factoryYells[overworld.random.nextInt(factoryYells.length)]), false);
+						// Do not play an unverified voice recording as if it were real people.
+						overworld.playSound(null, soundPos, SoundEvents.BLOCK_ANVIL_LAND, SoundCategory.AMBIENT, 1.2f, 0.6f);
 					}
 				}
 			}
 		});
 
 		LOGGER.info("GulagCraft initialized!");
+	}
+
+	private static void stopGuardPursuit(ServerWorld world, net.minecraft.entity.player.PlayerEntity player) {
+		for (WardenGuardEntity guard : world.getEntitiesByClass(WardenGuardEntity.class, player.getBoundingBox().expand(40), g -> g.getTarget() == player)) {
+			guard.setTarget(null);
+		}
 	}
 
 	private static void buildBillboardTower(ServerWorld world, BlockPos center) {
@@ -551,35 +572,35 @@ public class GulagCraftMod implements ModInitializer {
 					player.getInventory().offerOrDrop(new ItemStack(ModItems.DOCTOR_SAUSAGE));
 					state.setQuestStage(player.getUuid(), 2);
 					overworld.playSound(null, player.getBlockPos(), SoundEvents.ENTITY_PLAYER_LEVELUP, SoundCategory.PLAYERS, 1.0f, 1.0f);
-					ServerPlayNetworking.send(player, new ShtefanovResultPayload(2, "§aОтлично! +8 Трудодней и Колбаса. Теперь достань у Завхоза 1 пачку «Беломора» и 1 «Столичную» (или в казино)."));
+					ServerPlayNetworking.send(player, new ShtefanovResultPayload(2, "§aОтлично! +8 трудодней и колбаса. Принеси пачку «Беломора» и банку шпрот из лавки."));
 				} else {
 					ServerPlayNetworking.send(player, new ShtefanovResultPayload(1, "§cПока не хватает! Принеси 12 кусков обычного Угля из забоя."));
 				}
 			}
 			case 2 -> {
 				boolean hasBelomor = consumeItems(player, ModItems.BELOMOR_PACK, 1);
-				if (hasBelomor && consumeItems(player, ModItems.VODKA_BOTTLE, 1)) {
+				if (hasBelomor && consumeItems(player, ModItems.CANNED_SPRATS, 1)) {
 					giveLaborDays(player, 12);
 					player.getInventory().offerOrDrop(new ItemStack(ModItems.RED_STAR_MEDAL));
 					state.setQuestStage(player.getUuid(), 3);
 					overworld.playSound(null, player.getBlockPos(), SoundEvents.ENTITY_PLAYER_LEVELUP, SoundCategory.PLAYERS, 1.0f, 1.0f);
-					ServerPlayNetworking.send(player, new ShtefanovResultPayload(3, "§aПревосходно! +12 Трудодней и Орден. Финал: принеси 1 «Путёвку в Воркуту» и 4 Железных слитка!"));
+					ServerPlayNetworking.send(player, new ShtefanovResultPayload(3, "§aПревосходно! +12 трудодней и орден. Теперь принеси 8 рельсов и 8 кусков угля."));
 				} else {
 					if (hasBelomor) player.getInventory().offerOrDrop(new ItemStack(ModItems.BELOMOR_PACK));
-					ServerPlayNetworking.send(player, new ShtefanovResultPayload(2, "§cНужны одновременно 1 «Беломорканал» и 1 «Столичная»!"));
+					ServerPlayNetworking.send(player, new ShtefanovResultPayload(2, "§cНужны пачка «Беломора» и банка шпрот."));
 				}
 			}
 			case 3 -> {
-				boolean hasTicket = consumeItems(player, ModItems.VORKUTA_TICKET, 1);
-				if (hasTicket && consumeItems(player, Items.IRON_INGOT, 4)) {
+				boolean hasTicket = consumeItems(player, Items.RAIL, 8);
+				if (hasTicket && consumeItems(player, Items.COAL, 8)) {
 					giveLaborDays(player, 20);
 					player.getInventory().offerOrDrop(new ItemStack(ModItems.HANDCUFFS, 2));
 					state.setQuestStage(player.getUuid(), 4);
 					overworld.playSound(null, player.getBlockPos(), SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundCategory.PLAYERS, 1.2f, 1.0f);
 					ServerPlayNetworking.send(player, new ShtefanovResultPayload(4, "§6§lСЮЖЕТ ПРОЙДЕН! +20 Трудодней и Наручники. Теперь ты знаешь всю правду о лагере!"));
 				} else {
-					if (hasTicket) player.getInventory().offerOrDrop(new ItemStack(ModItems.VORKUTA_TICKET));
-					ServerPlayNetworking.send(player, new ShtefanovResultPayload(3, "§cДля финала нужны 1 Путёвка в Воркуту и 4 Железных слитка!"));
+					if (hasTicket) player.getInventory().offerOrDrop(new ItemStack(Items.RAIL, 8));
+					ServerPlayNetworking.send(player, new ShtefanovResultPayload(3, "§cНужны 8 рельсов и 8 кусков угля."));
 				}
 			}
 			default -> ServerPlayNetworking.send(player, new ShtefanovResultPayload(4, "§aВсе сюжетные задания уже выполнены, товарищ!"));

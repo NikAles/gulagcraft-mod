@@ -57,12 +57,12 @@ public class CampShopScreen extends Screen {
 
 	@Override
 	public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-		super.render(context, mouseX, mouseY, delta);
 		int cx = this.width / 2;
 		int top = this.height / 2 - 80;
 
 		context.fill(cx - 170, top - 10, cx + 170, top + 198, 0xEE181A20);
 		context.drawBorder(cx - 170, top - 10, 340, 208, 0xFFD4A020);
+		super.render(context, mouseX, mouseY, delta);
 		context.drawCenteredTextWithShadow(this.textRenderer, Text.literal("§6§lЛАВКА ЗАВХОЗА  |  §eВаши трудодни: §a" + this.laborDays), cx, top + 4, 0xFFFFFF);
 
 		for (int i = 0; i < OFFERS.length; i++) {
