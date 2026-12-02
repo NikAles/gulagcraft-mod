@@ -2,7 +2,9 @@
 	"required": true,
 	"package": "com.gulagcraft.mixin",
 	"compatibilityLevel": "JAVA_21",
-	"mixins": [],
+	"mixins": [
+		"MultiNoiseBiomeSourceMixin"
+	],
 	"injectors": {
 		"defaultRequire": 1
 	}

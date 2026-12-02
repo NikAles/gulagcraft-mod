@@ -6,6 +6,8 @@ import com.gulagcraft.item.LeafletItem;
 import com.gulagcraft.item.ModItems;
 import com.gulagcraft.network.OpenLeafletPayload;
 import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.biome.v1.BiomeModifications;
+import net.fabricmc.fabric.api.biome.v1.BiomeSelectors;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerChunkEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
@@ -29,6 +31,9 @@ import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.Heightmap;
 import net.minecraft.world.World;
+import net.minecraft.world.biome.BiomeKeys;
+import net.minecraft.world.gen.GenerationStep;
+import net.minecraft.world.gen.feature.VegetationPlacedFeatures;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -84,6 +89,13 @@ public class GulagCraftMod implements ModInitializer {
 		ModBlocks.initialize();
 		ModItems.initialize();
 		ModEntities.initialize();
+
+		// Добавляем больше сибирских елей в заснеженные равнины
+		BiomeModifications.addFeature(
+				BiomeSelectors.includeByKey(BiomeKeys.SNOWY_PLAINS),
+				GenerationStep.Feature.VEGETAL_DECORATION,
+				VegetationPlacedFeatures.TREES_TAIGA
+		);
 
 		PlayerBlockBreakEvents.AFTER.register((world, player, pos, state, blockEntity) -> {
 			IDLE_TICKS.put(player.getUuid(), 0);
@@ -163,6 +175,12 @@ public class GulagCraftMod implements ModInitializer {
 				} else {
 					IDLE_TICKS.put(player.getUuid(), 0);
 				}
+			}
+
+			// В Сибири всегда идёт тихий снег
+			ServerWorld overworld = server.getOverworld();
+			if (!overworld.isRaining()) {
+				overworld.setWeather(0, 6000, true, false);
 			}
 
 			// 3 раза в минуту (каждые 400 тиков = 20 секунд) с неба падает листовка на случайном прогруженном чанке
