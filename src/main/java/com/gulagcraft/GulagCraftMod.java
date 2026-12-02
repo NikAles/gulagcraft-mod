@@ -12,6 +12,7 @@ import com.gulagcraft.network.CasinoResultPayload;
 import com.gulagcraft.network.OpenCasinoPayload;
 import com.gulagcraft.network.OpenLeafletPayload;
 import com.gulagcraft.network.SpinCasinoPayload;
+import com.gulagcraft.sound.ModSounds;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
@@ -56,7 +57,7 @@ public class GulagCraftMod implements ModInitializer {
 
 	private static final Map<UUID, Integer> IDLE_TICKS = new HashMap<>();
 	private static int leafletTickCounter = 0;
-	private static int standTickCounter = 140; // первая 30м вышка строится через 2 сек после входа
+	private static int standTickCounter = 60; // первая 30м вышка строится через 1 сек после входа
 
 	public static final ItemGroup GULAG_GROUP = Registry.register(
 			Registries.ITEM_GROUP,
@@ -102,6 +103,7 @@ public class GulagCraftMod implements ModInitializer {
 		PayloadTypeRegistry.playC2S().register(SpinCasinoPayload.ID, SpinCasinoPayload.CODEC);
 
 		ModArmorMaterials.initialize();
+		ModSounds.initialize();
 		ModBlocks.initialize();
 		ModBlockEntities.initialize();
 		ModItems.initialize();
@@ -165,15 +167,15 @@ public class GulagCraftMod implements ModInitializer {
 					}
 				}
 
-				// Спавн 30-блоковых вышек с баннерами контракта стал чаще: каждые 9 секунд (180 тиков)
+				// Спавн 30-блоковых вышек с баннерами контракта ещё чаще: каждые 4 секунды (80 тиков)
 				standTickCounter++;
-				if (standTickCounter >= 180) {
+				if (standTickCounter >= 80) {
 					standTickCounter = 0;
 					ServerPlayerEntity target = players.get(overworld.random.nextInt(players.size()));
 					ServerWorld world = target.getServerWorld();
 					if (world.getRegistryKey() == World.OVERWORLD) {
 						double angle = world.random.nextDouble() * Math.PI * 2.0;
-						double dist = 18.0 + world.random.nextDouble() * 18.0;
+						double dist = 20.0 + world.random.nextDouble() * 28.0;
 						int x = (int) Math.floor(target.getX() + Math.cos(angle) * dist);
 						int z = (int) Math.floor(target.getZ() + Math.sin(angle) * dist);
 

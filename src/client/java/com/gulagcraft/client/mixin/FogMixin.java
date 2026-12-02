@@ -28,8 +28,8 @@ public class FogMixin {
 	@Inject(method = "applyFog", at = @At("TAIL"))
 	private static void gulagcraft$gloomyFog(Camera camera, BackgroundRenderer.FogType fogType, float viewDistance, boolean thickFog, float tickDelta, CallbackInfo ci) {
 		if (fogType == BackgroundRenderer.FogType.FOG_TERRAIN) {
-			RenderSystem.setShaderFogStart(2.0f);
-			RenderSystem.setShaderFogEnd(Math.min(viewDistance, 38.0f));
+			RenderSystem.setShaderFogStart(4.0f);
+			RenderSystem.setShaderFogEnd(Math.min(viewDistance, 56.0f));
 			RenderSystem.setShaderFogColor(0.13f, 0.14f, 0.16f, 1.0f);
 		}
 	}
