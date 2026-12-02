@@ -1,0 +1,32 @@
+package com.gulagcraft.entity;
+
+import com.gulagcraft.util.GulagSchedule;
+import com.gulagcraft.world.GulagCampState;
+import net.minecraft.entity.mob.PathAwareEntity;
+import net.minecraft.server.world.ServerWorld;
+import net.minecraft.util.Hand;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.world.World;
+
+/** Gives camp residents destinations without controlling unrelated spawned NPCs. */
+final class CampWorkerRoutine {
+	static void tick(PathAwareEntity worker) {
+		if (!(worker.getWorld() instanceof ServerWorld world) || world.getRegistryKey() != World.OVERWORLD) return;
+		GulagCampState camp = GulagCampState.getServerState(world);
+		if (!camp.campBuilt || !worker.getBlockPos().isWithinDistance(camp.campCenter, 45)) return;
+		GulagSchedule.Phase phase = GulagSchedule.getPhase(world.getTimeOfDay());
+		boolean mine = (worker.getUuid().hashCode() & 1) == 0;
+		BlockPos destination = switch (phase) {
+			case MORNING_WORK, EVENING_WORK -> mine ? camp.campCenter.add(-15, 0, 6) : camp.campCenter.add(10, 0, 8);
+			case LUNCH, DINNER -> camp.campCenter.add(14, 0, -10);
+			case SLEEP -> camp.campCenter.add(-15, 0, -16);
+			default -> camp.campCenter.add(-6, 0, -7);
+		};
+		if (worker.age % 200 == 0 && !worker.getBlockPos().isWithinDistance(destination, 4)) {
+			worker.getNavigation().startMovingTo(destination.getX() + 0.5, destination.getY(), destination.getZ() + 0.5, 0.8);
+		}
+		if (phase.workShift && worker.age % 60 == 0 && worker.getBlockPos().isWithinDistance(destination, 5)) {
+			worker.swingHand(Hand.MAIN_HAND);
+		}
+	}
+}

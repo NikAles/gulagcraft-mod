@@ -25,6 +25,12 @@ public class ShtefanovEntity extends PathAwareEntity {
 	}
 
 	@Override
+	public void tick() {
+		super.tick();
+		CampWorkerRoutine.tick(this);
+	}
+
+	@Override
 	protected void initGoals() {
 		this.goalSelector.add(0, new SwimGoal(this));
 		this.goalSelector.add(1, new WanderAroundFarGoal(this, 0.75D));
