@@ -8,7 +8,6 @@ import com.gulagcraft.network.OpenLeafletPayload;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.biome.v1.BiomeModifications;
 import net.fabricmc.fabric.api.biome.v1.BiomeSelectors;
-import net.fabricmc.fabric.api.event.lifecycle.v1.ServerChunkEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.fabricmc.fabric.api.itemgroup.v1.FabricItemGroup;
@@ -48,6 +47,7 @@ public class GulagCraftMod implements ModInitializer {
 
 	private static final Map<UUID, Integer> IDLE_TICKS = new HashMap<>();
 	private static int leafletTickCounter = 0;
+	private static int standTickCounter = 0;
 
 	public static final ItemGroup GULAG_GROUP = Registry.register(
 			Registries.ITEM_GROUP,
@@ -90,7 +90,7 @@ public class GulagCraftMod implements ModInitializer {
 		ModItems.initialize();
 		ModEntities.initialize();
 
-		// Добавляем больше сибирских елей в заснеженные равнины
+		// Добавляем сибирские ели в заснеженные равнины
 		BiomeModifications.addFeature(
 				BiomeSelectors.includeByKey(BiomeKeys.SNOWY_PLAINS),
 				GenerationStep.Feature.VEGETAL_DECORATION,
@@ -99,65 +99,6 @@ public class GulagCraftMod implements ModInitializer {
 
 		PlayerBlockBreakEvents.AFTER.register((world, player, pos, state, blockEntity) -> {
 			IDLE_TICKS.put(player.getUuid(), 0);
-		});
-
-		// Генерация случайных агитационных стендов с баннерами и табличками при загрузке чанков
-		ServerChunkEvents.CHUNK_LOAD.register((world, chunk) -> {
-			if (world.getRegistryKey() != World.OVERWORLD) return;
-			if (world.random.nextInt(14) != 0) return;
-
-			int x = chunk.getPos().getStartX() + 4 + world.random.nextInt(8);
-			int z = chunk.getPos().getStartZ() + 4 + world.random.nextInt(8);
-
-			world.getServer().execute(() -> {
-				if (!world.isChunkLoaded(x >> 4, z >> 4)) return;
-				int y = world.getTopY(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES, x, z);
-				if (y <= world.getBottomY() + 2) return;
-
-				BlockPos center = new BlockPos(x, y, z);
-				if (!world.getBlockState(center.down()).isSolidBlock(world, center.down())) return;
-				if (!world.getBlockState(center).isAir()) return;
-
-				// Проверяем, чтобы не заспавнить повторно в том же месте
-				if (world.getBlockState(center.down()).isOf(Blocks.RED_WOOL)) return;
-
-				// Платформа 3x3
-				for (int ox = -1; ox <= 1; ox++) {
-					for (int oz = -1; oz <= 1; oz++) {
-						BlockPos p = center.add(ox, -1, oz);
-						if (world.getBlockState(p).isSolidBlock(world, p)) {
-							world.setBlockState(p, (ox == 0 && oz == 0) ? Blocks.RED_WOOL.getDefaultState() : Blocks.COBBLESTONE.getDefaultState(), 3);
-						}
-					}
-				}
-
-				// Два столба с флагами (красный и синий/белый) и факелом
-				world.setBlockState(center, Blocks.OAK_FENCE.getDefaultState(), 3);
-				world.setBlockState(center.up(), Blocks.OAK_FENCE.getDefaultState(), 3);
-				world.setBlockState(center.up(2), Blocks.RED_BANNER.getDefaultState(), 3);
-
-				BlockPos westPole = center.west();
-				if (world.getBlockState(westPole).isAir()) {
-					world.setBlockState(westPole, Blocks.OAK_FENCE.getDefaultState(), 3);
-					world.setBlockState(westPole.up(), Blocks.TORCH.getDefaultState(), 3);
-				}
-
-				BlockPos signPos = center.east();
-				if (world.getBlockState(signPos).isAir() && world.getBlockState(signPos.down()).isSolidBlock(world, signPos.down())) {
-					BlockState signState = Blocks.OAK_SIGN.getDefaultState();
-					world.setBlockState(signPos, signState, 3);
-					if (world.getBlockEntity(signPos) instanceof SignBlockEntity sign) {
-						SignText text = new SignText()
-								.withMessage(0, Text.literal("§4ПОДПИШИ"))
-								.withMessage(1, Text.literal("§4КОНТРАКТ!"))
-								.withMessage(2, Text.literal("ВЫПЛАТЫ"))
-								.withMessage(3, Text.literal("СВОИМ!"));
-						sign.setText(text, true);
-						sign.markDirty();
-						world.updateListeners(signPos, signState, signState, 3);
-					}
-				}
-			});
 		});
 
 		ServerTickEvents.END_SERVER_TICK.register(server -> {
@@ -188,14 +129,14 @@ public class GulagCraftMod implements ModInitializer {
 				leafletTickCounter++;
 				if (leafletTickCounter >= 400) {
 					leafletTickCounter = 0;
-					ServerPlayerEntity target = players.get(server.getOverworld().random.nextInt(players.size()));
+					ServerPlayerEntity target = players.get(overworld.random.nextInt(players.size()));
 					ServerWorld world = target.getServerWorld();
 					int chunkOffsetX = world.random.nextInt(7) - 3;
 					int chunkOffsetZ = world.random.nextInt(7) - 3;
 					int chunkX = (target.getBlockX() >> 4) + chunkOffsetX;
 					int chunkZ = (target.getBlockZ() >> 4) + chunkOffsetZ;
 
-					if (world.isChunkLoaded(chunkX, chunkZ)) {
+					if (world.getChunkManager().isChunkLoaded(chunkX, chunkZ)) {
 						int dropX = (chunkX << 4) + world.random.nextInt(16);
 						int dropZ = (chunkZ << 4) + world.random.nextInt(16);
 						int surfaceY = world.getTopY(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES, dropX, dropZ);
@@ -204,6 +145,66 @@ public class GulagCraftMod implements ModInitializer {
 						ItemStack leafletStack = LeafletItem.createWithRandomText(world.random);
 						ItemEntity drop = new ItemEntity(world, dropX + 0.5, dropY, dropZ + 0.5, leafletStack);
 						world.spawnEntity(drop);
+					}
+				}
+
+				// Раз в 15 секунд ставим агитационный стенд с баннером и табличкой на прогруженном участке вокруг игрока
+				standTickCounter++;
+				if (standTickCounter >= 300) {
+					standTickCounter = 0;
+					ServerPlayerEntity target = players.get(overworld.random.nextInt(players.size()));
+					ServerWorld world = target.getServerWorld();
+					if (world.getRegistryKey() == World.OVERWORLD) {
+						double angle = world.random.nextDouble() * Math.PI * 2.0;
+						double dist = 16.0 + world.random.nextDouble() * 22.0;
+						int x = (int) Math.floor(target.getX() + Math.cos(angle) * dist);
+						int z = (int) Math.floor(target.getZ() + Math.sin(angle) * dist);
+
+						if (world.getChunkManager().isChunkLoaded(x >> 4, z >> 4)) {
+							int y = world.getTopY(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES, x, z);
+							BlockPos center = new BlockPos(x, y, z);
+							BlockPos ground = center.down();
+							if (y > world.getBottomY() + 2
+									&& world.getBlockState(ground).isSolidBlock(world, ground)
+									&& !world.getBlockState(ground).isOf(Blocks.RED_WOOL)
+									&& world.getBlockState(center).isAir()) {
+
+								for (int ox = -1; ox <= 1; ox++) {
+									for (int oz = -1; oz <= 1; oz++) {
+										BlockPos p = center.add(ox, -1, oz);
+										if (world.getBlockState(p).isSolidBlock(world, p)) {
+											world.setBlockState(p, (ox == 0 && oz == 0) ? Blocks.RED_WOOL.getDefaultState() : Blocks.COBBLESTONE.getDefaultState(), 3);
+										}
+									}
+								}
+
+								world.setBlockState(center, Blocks.OAK_FENCE.getDefaultState(), 3);
+								world.setBlockState(center.up(), Blocks.OAK_FENCE.getDefaultState(), 3);
+								world.setBlockState(center.up(2), Blocks.RED_BANNER.getDefaultState(), 3);
+
+								BlockPos westPole = center.west();
+								if (world.getBlockState(westPole).isAir()) {
+									world.setBlockState(westPole, Blocks.OAK_FENCE.getDefaultState(), 3);
+									world.setBlockState(westPole.up(), Blocks.TORCH.getDefaultState(), 3);
+								}
+
+								BlockPos signPos = center.east();
+								if (world.getBlockState(signPos).isAir() && world.getBlockState(signPos.down()).isSolidBlock(world, signPos.down())) {
+									BlockState signState = Blocks.OAK_SIGN.getDefaultState();
+									world.setBlockState(signPos, signState, 3);
+									if (world.getBlockEntity(signPos) instanceof SignBlockEntity sign) {
+										SignText text = new SignText()
+												.withMessage(0, Text.literal("§4ПОДПИШИ"))
+												.withMessage(1, Text.literal("§4КОНТРАКТ!"))
+												.withMessage(2, Text.literal("ВЫПЛАТЫ"))
+												.withMessage(3, Text.literal("СВОИМ!"));
+										sign.setText(text, true);
+										sign.markDirty();
+										world.updateListeners(signPos, signState, signState, 3);
+									}
+								}
+							}
+						}
 					}
 				}
 			}
