@@ -85,6 +85,8 @@ public class GulagCraftMod implements ModInitializer {
 	public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
 
 	private static final Map<UUID, Integer> IDLE_TICKS = new HashMap<>();
+	private static final Set<UUID> GUARD_WARNED = new HashSet<>();
+	private static final Map<UUID, BlockPos> LAST_CARRY_POSITION = new HashMap<>();
 	private static final Map<UUID, Long> RAIL_LAST_HIT = new HashMap<>();
 	private static long urgentRailWorkUntil = 0;
 
@@ -433,29 +435,36 @@ public class GulagCraftMod implements ModInitializer {
 					}
 				}
 				if (!player.isCreative() && !player.isSpectator() && insideCamp && phase.workShift) {
-					int idle = IDLE_TICKS.getOrDefault(player.getUuid(), 0) + 1;
-					if (idle >= 360) {
-						IDLE_TICKS.put(player.getUuid(), 200); // повторяем каждые 8 сек, пока не начнёт работать
-						List<WardenGuardEntity> guards = overworld.getEntitiesByClass(
-								WardenGuardEntity.class,
-								new Box(player.getBlockPos()).expand(24.0),
-								g -> true
-						);
-						if (!guards.isEmpty()) {
-							WardenGuardEntity nearest = guards.get(0);
-							nearest.setTarget(player);
-							player.sendMessage(Text.literal("§4[Надзиратель] §fЭй, сачок! Почему не работаешь в смену?! Щас дубиной получишь!"), false);
-							if (nearest.distanceTo(player) < 5.0f) {
-								player.damage(overworld.getDamageSources().mobAttack(nearest), 3.0f);
-								player.takeKnockback(1.2, nearest.getX() - player.getX(), nearest.getZ() - player.getZ());
-								player.addStatusEffect(new StatusEffectInstance(StatusEffects.SLOWNESS, 80, 1));
+					if (overworld.getTime() % 20 == 0) {
+						BlockPos previous = LAST_CARRY_POSITION.put(player.getUuid(), player.getBlockPos().toImmutable());
+						boolean hauling = carryingMaterial(player) && previous != null && !previous.equals(player.getBlockPos());
+						if (hauling) {
+							IDLE_TICKS.put(player.getUuid(), 0);
+							stopGuardPursuit(overworld, player);
+						} else {
+							int idle = IDLE_TICKS.getOrDefault(player.getUuid(), 0) + 20;
+							if (idle >= 600 && !GUARD_WARNED.contains(player.getUuid())) {
+								WardenGuardEntity guard = findObservingGuard(overworld, player);
+								if (guard != null) {
+									GUARD_WARNED.add(player.getUuid());
+									idle = 600;
+									player.sendMessage(Text.literal("§6[Надзиратель] §fЭй! За работу, пока не получил дубинкой!"), false);
+								}
 							}
+							if (idle >= 1100 && GUARD_WARNED.contains(player.getUuid())) {
+								WardenGuardEntity guard = findObservingGuard(overworld, player);
+								if (guard != null) {
+									guard.supervise(player);
+									player.sendMessage(Text.literal("§4[Надзиратель] §fПредупреждал, бездельник!"), false);
+									idle = 700;
+								} else idle = 1080;
+							}
+							IDLE_TICKS.put(player.getUuid(), idle);
 						}
-					} else {
-						IDLE_TICKS.put(player.getUuid(), idle);
 					}
 				} else {
 					IDLE_TICKS.put(player.getUuid(), 0);
+					LAST_CARRY_POSITION.remove(player.getUuid());
 					if (player.getWorld() == overworld) stopGuardPursuit(overworld, player);
 				}
 
@@ -582,9 +591,24 @@ public class GulagCraftMod implements ModInitializer {
 	}
 
 	private static void stopGuardPursuit(ServerWorld world, net.minecraft.entity.player.PlayerEntity player) {
-		for (WardenGuardEntity guard : world.getEntitiesByClass(WardenGuardEntity.class, player.getBoundingBox().expand(40), g -> g.getTarget() == player)) {
-			guard.setTarget(null);
-		}
+		GUARD_WARNED.remove(player.getUuid());
+		for (WardenGuardEntity guard : world.getEntitiesByClass(WardenGuardEntity.class, player.getBoundingBox().expand(40), g -> g.getTarget() == player))
+			guard.releaseSupervision(player);
+	}
+
+	private static WardenGuardEntity findObservingGuard(ServerWorld world, ServerPlayerEntity player) {
+		return world.getEntitiesByClass(WardenGuardEntity.class, player.getBoundingBox().expand(18),
+				g -> g.isAlive() && g.getTarget() == null && !g.isIgnoring(player) && g.canSee(player))
+				.stream().min(java.util.Comparator.comparingDouble(g -> g.squaredDistanceTo(player))).orElse(null);
+	}
+
+	public static void onSupervisionStrike(net.minecraft.entity.player.PlayerEntity player) {
+		IDLE_TICKS.put(player.getUuid(), 700);
+	}
+
+	public static void onGuardBribe(net.minecraft.entity.player.PlayerEntity player) {
+		IDLE_TICKS.put(player.getUuid(), 0);
+		GUARD_WARNED.remove(player.getUuid());
 	}
 
 	private static boolean isCarriedMaterial(ItemStack stack) {

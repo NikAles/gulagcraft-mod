@@ -70,6 +70,7 @@ public final class RailConstruction {
 			world.setBlockState(coalBarrel, Blocks.BARREL.getDefaultState(), 3);
 		ensureFront(world, camp);
 		if (camp.railFront >= 42 && camp.railFront - Math.max(18, camp.outpostZ) >= 24) buildOutpost(world, camp);
+		if (camp.outpostZ > 0 && camp.guardedOutpostZ != camp.outpostZ) ensureOutpostGuard(world, camp);
 		long day = world.getTime() / 24000L;
 		if (day > camp.lastSupplyDay) {
 			BlockPos store = camp.outpostZ == 0 ? c.add(6, 0, 2) : c.add(14, 0, camp.outpostZ - 2);
@@ -93,6 +94,19 @@ public final class RailConstruction {
 
 	private static boolean loaded(ServerWorld world, BlockPos p) {
 		return world.getChunkManager().isChunkLoaded(p.getX() >> 4, p.getZ() >> 4);
+	}
+
+	private static void ensureOutpostGuard(ServerWorld world, GulagCampState camp) {
+		BlockPos pos = camp.campCenter.add(11, 0, camp.outpostZ + 4);
+		if (!loaded(world, pos) || !canSupport(world, pos.down())) return;
+		for (int y = 0; y < 6; y++) if (!world.getBlockState(pos.up(y)).isAir() && !world.getBlockState(pos.up(y)).isOf(Blocks.SNOW)) return;
+		if (!world.getOtherEntities(null, new Box(pos).expand(1.0), e -> e.isAlive()).isEmpty()) return;
+		if (!world.getBlockState(pos.down()).isSolidBlock(world, pos.down())) world.setBlockState(pos.down(), Blocks.GRAVEL.getDefaultState(), 3);
+		if (world.getBlockState(pos).isOf(Blocks.SNOW)) world.setBlockState(pos, Blocks.AIR.getDefaultState(), 3);
+		var guard = ModEntities.WARDEN_GUARD.create(world);
+		if (guard == null) return;
+		guard.refreshPositionAndAngles(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, 0, 0);
+		if (world.spawnEntity(guard)) { camp.guardedOutpostZ = camp.outpostZ; camp.markDirty(); }
 	}
 
 	private static void ensureFront(ServerWorld world, GulagCampState camp) {

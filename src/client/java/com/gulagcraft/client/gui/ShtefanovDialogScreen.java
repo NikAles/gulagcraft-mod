@@ -54,7 +54,7 @@ public class ShtefanovDialogScreen extends Screen {
 		}).dimensions(cx - 150, cy + 16, 145, 20).build());
 
 		this.addDrawableChild(ButtonWidget.builder(Text.literal("Как тут выжить?"), btn -> {
-			this.currentSpeech = "В ящике бери по одной шпале, рельсу и креплениям. Неси к концу пути, забей молотком и затяни ключом. Если в забое пыль — укрепи стойку молотком.";
+			this.currentSpeech = "Неси детали к пути или добывай уголь. Надзиратель сначала предупредит. Пачкой «Беломора» можно откупиться от одного на минуту, но другие заметят.";
 		}).dimensions(cx + 5, cy + 16, 145, 20).build());
 
 		this.addDrawableChild(ButtonWidget.builder(Text.literal("§eСдать / Проверить задание"), btn -> {

@@ -1,6 +1,13 @@
 package com.gulagcraft.entity;
 
+import com.gulagcraft.GulagCraftMod;
 import com.gulagcraft.item.ModItems;
+import com.gulagcraft.world.GulagCampState;
+import net.minecraft.server.world.ServerWorld;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.world.World;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.damage.DamageSource;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.ai.goal.LookAtEntityGoal;
@@ -20,11 +27,15 @@ import net.minecraft.sound.SoundEvents;
 import net.minecraft.text.Text;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.Hand;
-import net.minecraft.world.World;
 
 import java.util.List;
+import java.util.UUID;
 
 public class WardenGuardEntity extends PathAwareEntity {
+	private UUID supervisedPlayer;
+	private long supervisionExpires;
+	private UUID bribedPlayer;
+	private long bribeExpires;
 	private static final List<String> INSULTS = List.of(
 			"§4[Надзиратель] §fЧё вылупился, доходяга?! Пшёл работать, падаль!",
 			"§4[Надзиратель] §fЕщё слово вякнешь — дубиной по хребту перетяну! Марш в забой!",
@@ -63,15 +74,86 @@ public class WardenGuardEntity extends PathAwareEntity {
 		return true;
 	}
 
+	public boolean isIgnoring(PlayerEntity player) {
+		return player.getUuid().equals(bribedPlayer) && this.getWorld().getTime() < bribeExpires;
+	}
+
+	public void supervise(PlayerEntity player) {
+		supervisedPlayer = player.getUuid();
+		supervisionExpires = this.getWorld().getTime() + 300;
+		this.setTarget(player);
+	}
+
+	public void releaseSupervision(PlayerEntity player) {
+		if (player.getUuid().equals(supervisedPlayer)) {
+			if (this.getTarget() == player) this.setTarget(null);
+			supervisedPlayer = null;
+			this.getNavigation().stop();
+		}
+	}
+
+	@Override
+	public void tick() {
+		super.tick();
+		if (!this.getWorld().isClient && supervisedPlayer != null && this.getWorld().getTime() >= supervisionExpires) {
+			if (this.getTarget() != null && supervisedPlayer.equals(this.getTarget().getUuid())) this.setTarget(null);
+			supervisedPlayer = null;
+			this.getNavigation().stop();
+		}
+		if (this.getWorld() instanceof ServerWorld world && world.getRegistryKey() == World.OVERWORLD
+				&& this.getTarget() == null && this.age % 300 == 0) {
+			GulagCampState camp = GulagCampState.getServerState(world);
+			BlockPos base = camp.outpostZ > 0 && this.getBlockPos().isWithinDistance(camp.campCenter.add(15, 0, camp.outpostZ), 30)
+					? camp.campCenter.add(15, 0, camp.outpostZ) : camp.campCenter;
+			if (camp.campBuilt && this.getBlockPos().isWithinDistance(base, 35)) {
+				boolean forward = !base.equals(camp.campCenter);
+				int phase = (this.age / 300 + this.getId()) % 3;
+				BlockPos target = forward ? (phase == 0 ? camp.campCenter.add(11, 0, camp.railFront - 2) : base.add(phase == 1 ? -4 : 4, 0, 4))
+						: camp.campCenter.add(phase == 0 ? -9 : phase == 1 ? 4 : 11, 0, phase == 2 ? -6 : 6);
+				this.getNavigation().startMovingTo(target.getX() + 0.5, target.getY(), target.getZ() + 0.5, 0.8);
+			}
+		}
+	}
+
+	@Override
+	public boolean tryAttack(Entity target) {
+		boolean hit = super.tryAttack(target);
+		if (hit && !this.getWorld().isClient && target instanceof PlayerEntity player && player.getUuid().equals(supervisedPlayer)) {
+			GulagCraftMod.onSupervisionStrike(player);
+			releaseSupervision(player);
+			player.sendMessage(Text.literal("§4[Надзиратель] §fЭто предупреждение. Марш к работе!"), false);
+		}
+		return hit;
+	}
+
+	@Override
+	public boolean damage(DamageSource source, float amount) {
+		if (source.getAttacker() instanceof PlayerEntity attacker && attacker.getUuid().equals(supervisedPlayer)) supervisedPlayer = null;
+		return super.damage(source, amount);
+	}
+
 	@Override
 	protected ActionResult interactMob(PlayerEntity player, Hand hand) {
 		if (!this.getWorld().isClient && hand == Hand.MAIN_HAND) {
+			if (player.getStackInHand(hand).isOf(ModItems.BELOMOR_PACK)) {
+				if (this.getTarget() == player && !player.getUuid().equals(supervisedPlayer)) {
+					player.sendMessage(Text.literal("§4[Надзиратель] §fПосле драки откупиться не выйдет!"), false);
+					return ActionResult.SUCCESS;
+				}
+				if (isIgnoring(player)) {
+					player.sendMessage(Text.literal("§4[Надзиратель] §fЯ тебя пока не вижу. Исчезни."), false);
+					return ActionResult.SUCCESS;
+				}
+				player.getStackInHand(hand).decrement(1);
+				bribedPlayer = player.getUuid();
+				bribeExpires = this.getWorld().getTime() + 1200;
+				releaseSupervision(player);
+				GulagCraftMod.onGuardBribe(player);
+				player.sendMessage(Text.literal("§4[Надзиратель] §fЛадно. Минуту меня здесь не было. Другим не попадайся."), false);
+				return ActionResult.SUCCESS;
+			}
 			String msg = INSULTS.get(this.getRandom().nextInt(INSULTS.size()));
 			player.sendMessage(Text.literal(msg), false);
-			player.damage(this.getWorld().getDamageSources().mobAttack(this), 1.5f);
-			player.takeKnockback(1.2, this.getX() - player.getX(), this.getZ() - player.getZ());
-			player.addStatusEffect(new StatusEffectInstance(StatusEffects.SLOWNESS, 60, 0));
-			this.getWorld().playSound(null, this.getBlockPos(), SoundEvents.ENTITY_PILLAGER_HURT, SoundCategory.HOSTILE, 1.4f, 0.5f);
 			return ActionResult.SUCCESS;
 		}
 		return ActionResult.PASS;
