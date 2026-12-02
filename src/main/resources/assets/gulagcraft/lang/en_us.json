@@ -19,10 +19,13 @@
   "item.gulagcraft.soviet_radio": "Радиоточка «Маяк»",
   "item.gulagcraft.red_star_medal": "Орден «Ударник пятилетки»",
   "item.gulagcraft.shtefanov_spawn_egg": "Яйцо призыва Штефанова",
+  "item.gulagcraft.warden_guard_spawn_egg": "Яйцо призыва Надзирателя (5м)",
   "block.gulagcraft.propaganda_speaker": "Громкоговоритель",
   "block.gulagcraft.monument_block": "Бюст Вождя",
   "block.gulagcraft.barbed_wire": "Колючая проволока",
-  "entity.gulagcraft.shtefanov": "Штефанов",
   "block.gulagcraft.billboard_core": "Агитационный щит (30м)",
-  "block.gulagcraft.gulag_casino": "Казино «Три Топора»"
+  "block.gulagcraft.gulag_casino": "Казино «Три Топора»",
+  "entity.gulagcraft.shtefanov": "Штефанов",
+  "entity.gulagcraft.warden_guard": "Надзиратель",
+  "entity.gulagcraft.cosmic_hand": "Космическая рука"
 }

@@ -17,7 +17,24 @@ public class ModEntities {
 					.build()
 	);
 
+	public static final EntityType<WardenGuardEntity> WARDEN_GUARD = Registry.register(
+			Registries.ENTITY_TYPE,
+			Identifier.of(GulagCraftMod.MOD_ID, "warden_guard"),
+			EntityType.Builder.create(WardenGuardEntity::new, SpawnGroup.MONSTER)
+					.dimensions(1.6f, 5.0f)
+					.build()
+	);
+
+	public static final EntityType<CosmicHandEntity> COSMIC_HAND = Registry.register(
+			Registries.ENTITY_TYPE,
+			Identifier.of(GulagCraftMod.MOD_ID, "cosmic_hand"),
+			EntityType.Builder.create(CosmicHandEntity::new, SpawnGroup.MISC)
+					.dimensions(4.0f, 1.5f)
+					.build()
+	);
+
 	public static void initialize() {
 		FabricDefaultAttributeRegistry.register(SHTEFANOV, ShtefanovEntity.createAttributes());
+		FabricDefaultAttributeRegistry.register(WARDEN_GUARD, WardenGuardEntity.createAttributes());
 	}
 }

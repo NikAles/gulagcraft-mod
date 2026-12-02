@@ -3,10 +3,15 @@ package com.gulagcraft.client;
 import com.gulagcraft.GulagCraftMod;
 import com.gulagcraft.block.ModBlockEntities;
 import com.gulagcraft.block.ModBlocks;
+import com.gulagcraft.client.gui.CasinoScreen;
 import com.gulagcraft.client.gui.LeafletBookScreen;
 import com.gulagcraft.client.render.BillboardBlockEntityRenderer;
+import com.gulagcraft.client.render.CosmicHandRenderer;
+import com.gulagcraft.client.render.WardenGuardRenderer;
 import com.gulagcraft.entity.ModEntities;
 import com.gulagcraft.entity.ShtefanovEntity;
+import com.gulagcraft.network.CasinoResultPayload;
+import com.gulagcraft.network.OpenCasinoPayload;
 import com.gulagcraft.network.OpenLeafletPayload;
 import com.gulagcraft.util.LeafletTexts;
 import net.fabricmc.api.ClientModInitializer;
@@ -55,6 +60,8 @@ public class GulagCraftClient implements ClientModInitializer {
 					}
 				}
 		);
+		EntityRendererRegistry.register(ModEntities.WARDEN_GUARD, WardenGuardRenderer::new);
+		EntityRendererRegistry.register(ModEntities.COSMIC_HAND, CosmicHandRenderer::new);
 
 		ClientPlayNetworking.registerGlobalReceiver(OpenLeafletPayload.ID, (payload, context) -> {
 			int idx = payload.textIndex();
@@ -62,6 +69,20 @@ public class GulagCraftClient implements ClientModInitializer {
 			context.client().execute(() ->
 					context.client().setScreen(new LeafletBookScreen(idx, text))
 			);
+		});
+
+		ClientPlayNetworking.registerGlobalReceiver(OpenCasinoPayload.ID, (payload, context) -> {
+			context.client().execute(() ->
+					context.client().setScreen(new CasinoScreen(payload.pos()))
+			);
+		});
+
+		ClientPlayNetworking.registerGlobalReceiver(CasinoResultPayload.ID, (payload, context) -> {
+			context.client().execute(() -> {
+				if (context.client().currentScreen instanceof CasinoScreen screen) {
+					screen.applyServerResult(payload.s1(), payload.s2(), payload.s3(), payload.won(), payload.message());
+				}
+			});
 		});
 
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
@@ -136,14 +157,17 @@ public class GulagCraftClient implements ClientModInitializer {
 				client.world.playSound(sx, client.player.getY(), sz, ambient, SoundCategory.AMBIENT, 0.6f, 0.28f, true);
 			}
 
-			// 4. Проверка взгляда на солнце-Сталина
-			float skyAngle = client.world.getSkyAngle(1.0F);
-			double sunRad = skyAngle * Math.PI * 2.0;
-			Vec3d sunDir = new Vec3d(-Math.sin(sunRad), Math.cos(sunRad), 0.0).normalize();
-
-			if (sunDir.y > -0.05) {
+			// 4. Проверка взгляда на солнце-Сталина или луну-Сталина (только если видно небо, не сквозь блоки)
+			if (client.world.isSkyVisible(client.player.getBlockPos().up())) {
+				float skyAngle = client.world.getSkyAngle(1.0F);
+				double sunRad = skyAngle * Math.PI * 2.0;
+				Vec3d sunDir = new Vec3d(-Math.sin(sunRad), Math.cos(sunRad), 0.0).normalize();
+				Vec3d moonDir = sunDir.negate();
 				Vec3d look = client.player.getRotationVec(1.0F).normalize();
-				lookingAtStalin = look.dotProduct(sunDir) > 0.85;
+
+				boolean seeSun = sunDir.y > -0.05 && look.dotProduct(sunDir) > 0.85;
+				boolean seeMoon = moonDir.y > -0.05 && look.dotProduct(moonDir) > 0.85;
+				lookingAtStalin = seeSun || seeMoon;
 				if (lookingAtStalin) {
 					client.inGameHud.setOverlayMessage(Text.literal("§4§lСталин следит за вами..."), false);
 					if (!wasLookingAtStalin) {
@@ -179,7 +203,7 @@ public class GulagCraftClient implements ClientModInitializer {
 				);
 			}
 
-			// Надпись перед лицом при взгляде на солнце-Сталина
+			// Надпись перед лицом при взгляде на солнце/луну Сталина
 			if (lookingAtStalin) {
 				drawContext.fill(0, 0, w, h, 0x35450000);
 				drawContext.drawCenteredTextWithShadow(

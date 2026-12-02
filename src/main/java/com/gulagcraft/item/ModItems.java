@@ -114,6 +114,9 @@ public class ModItems {
 	public static final Item SHTEFANOV_SPAWN_EGG = register("shtefanov_spawn_egg",
 			new SpawnEggItem(ModEntities.SHTEFANOV, 0x2D323C, 0xE1BEA5, new Item.Settings()));
 
+	public static final Item WARDEN_GUARD_SPAWN_EGG = register("warden_guard_spawn_egg",
+			new SpawnEggItem(ModEntities.WARDEN_GUARD, 0x3E4636, 0xB52020, new Item.Settings()));
+
 	public static final Item PROPAGANDA_SPEAKER = register("propaganda_speaker",
 			new BlockItem(ModBlocks.PROPAGANDA_SPEAKER, new Item.Settings()));
 

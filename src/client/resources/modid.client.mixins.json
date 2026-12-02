@@ -5,7 +5,8 @@
 	"client": [
 		"FogMixin",
 		"SkyColorMixin",
-		"BiomeColorsMixin"
+		"BiomeColorsMixin",
+		"WorldRendererMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

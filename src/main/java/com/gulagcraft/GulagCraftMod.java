@@ -2,18 +2,22 @@ package com.gulagcraft;
 
 import com.gulagcraft.block.ModBlockEntities;
 import com.gulagcraft.block.ModBlocks;
+import com.gulagcraft.entity.CosmicHandEntity;
 import com.gulagcraft.entity.ModEntities;
+import com.gulagcraft.entity.WardenGuardEntity;
 import com.gulagcraft.item.LeafletItem;
 import com.gulagcraft.item.ModArmorMaterials;
 import com.gulagcraft.item.ModItems;
+import com.gulagcraft.network.CasinoResultPayload;
+import com.gulagcraft.network.OpenCasinoPayload;
 import com.gulagcraft.network.OpenLeafletPayload;
+import com.gulagcraft.network.SpinCasinoPayload;
 import net.fabricmc.api.ModInitializer;
-import net.fabricmc.fabric.api.biome.v1.BiomeModifications;
-import net.fabricmc.fabric.api.biome.v1.BiomeSelectors;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.fabricmc.fabric.api.itemgroup.v1.FabricItemGroup;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.block.entity.SignBlockEntity;
@@ -21,23 +25,26 @@ import net.minecraft.block.entity.SignText;
 import net.minecraft.entity.ItemEntity;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.effect.StatusEffects;
+import net.minecraft.entity.passive.SnowGolemEntity;
+import net.minecraft.entity.EntityType;
 import net.minecraft.item.ItemGroup;
 import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
 import net.minecraft.registry.Registries;
 import net.minecraft.registry.Registry;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
+import net.minecraft.sound.SoundCategory;
+import net.minecraft.sound.SoundEvents;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.Heightmap;
 import net.minecraft.world.World;
-import net.minecraft.world.biome.BiomeKeys;
-import net.minecraft.world.gen.GenerationStep;
-import net.minecraft.world.gen.feature.VegetationPlacedFeatures;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -49,7 +56,7 @@ public class GulagCraftMod implements ModInitializer {
 
 	private static final Map<UUID, Integer> IDLE_TICKS = new HashMap<>();
 	private static int leafletTickCounter = 0;
-	private static int standTickCounter = 240; // первый стенд построится через 6 секунд после входа
+	private static int standTickCounter = 140; // первая 30м вышка строится через 2 сек после входа
 
 	public static final ItemGroup GULAG_GROUP = Registry.register(
 			Registries.ITEM_GROUP,
@@ -82,6 +89,7 @@ public class GulagCraftMod implements ModInitializer {
 						entries.add(ModItems.MONUMENT_BLOCK);
 						entries.add(ModItems.BARBED_WIRE);
 						entries.add(ModItems.SHTEFANOV_SPAWN_EGG);
+						entries.add(ModItems.WARDEN_GUARD_SPAWN_EGG);
 					})
 					.build()
 	);
@@ -89,6 +97,9 @@ public class GulagCraftMod implements ModInitializer {
 	@Override
 	public void onInitialize() {
 		PayloadTypeRegistry.playS2C().register(OpenLeafletPayload.ID, OpenLeafletPayload.CODEC);
+		PayloadTypeRegistry.playS2C().register(OpenCasinoPayload.ID, OpenCasinoPayload.CODEC);
+		PayloadTypeRegistry.playS2C().register(CasinoResultPayload.ID, CasinoResultPayload.CODEC);
+		PayloadTypeRegistry.playC2S().register(SpinCasinoPayload.ID, SpinCasinoPayload.CODEC);
 
 		ModArmorMaterials.initialize();
 		ModBlocks.initialize();
@@ -96,12 +107,12 @@ public class GulagCraftMod implements ModInitializer {
 		ModItems.initialize();
 		ModEntities.initialize();
 
-		// Добавляем сибирские ели в заснеженные равнины
-		BiomeModifications.addFeature(
-				BiomeSelectors.includeByKey(BiomeKeys.SNOWY_PLAINS),
-				GenerationStep.Feature.VEGETAL_DECORATION,
-				VegetationPlacedFeatures.TREES_TAIGA
-		);
+		// Обработка крутки в GUI казино на сервере
+		ServerPlayNetworking.registerGlobalReceiver(SpinCasinoPayload.ID, (payload, context) -> {
+			ServerPlayerEntity player = context.player();
+			BlockPos pos = payload.pos();
+			context.server().execute(() -> handleCasinoSpin(player, pos));
+		});
 
 		PlayerBlockBreakEvents.AFTER.register((world, player, pos, state, blockEntity) -> {
 			IDLE_TICKS.put(player.getUuid(), 0);
@@ -130,15 +141,15 @@ public class GulagCraftMod implements ModInitializer {
 				overworld.setWeather(0, 6000, true, false);
 			}
 
-			// 3 раза в минуту (каждые 400 тиков = 20 секунд) с неба падает листовка на случайном прогруженном чанке
+			// Листовки падают чаще: каждые 6 секунд (120 тиков) в прогруженном чанке рядом с игроком
 			if (!players.isEmpty()) {
 				leafletTickCounter++;
-				if (leafletTickCounter >= 400) {
+				if (leafletTickCounter >= 120) {
 					leafletTickCounter = 0;
 					ServerPlayerEntity target = players.get(overworld.random.nextInt(players.size()));
 					ServerWorld world = target.getServerWorld();
-					int chunkOffsetX = world.random.nextInt(7) - 3;
-					int chunkOffsetZ = world.random.nextInt(7) - 3;
+					int chunkOffsetX = world.random.nextInt(5) - 2;
+					int chunkOffsetZ = world.random.nextInt(5) - 2;
 					int chunkX = (target.getBlockX() >> 4) + chunkOffsetX;
 					int chunkZ = (target.getBlockZ() >> 4) + chunkOffsetZ;
 
@@ -146,7 +157,7 @@ public class GulagCraftMod implements ModInitializer {
 						int dropX = (chunkX << 4) + world.random.nextInt(16);
 						int dropZ = (chunkZ << 4) + world.random.nextInt(16);
 						int surfaceY = world.getTopY(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES, dropX, dropZ);
-						double dropY = Math.max(surfaceY + 24.0, target.getY() + 20.0);
+						double dropY = Math.max(surfaceY + 22.0, target.getY() + 18.0);
 
 						ItemStack leafletStack = LeafletItem.createWithRandomText(world.random);
 						ItemEntity drop = new ItemEntity(world, dropX + 0.5, dropY, dropZ + 0.5, leafletStack);
@@ -154,15 +165,15 @@ public class GulagCraftMod implements ModInitializer {
 					}
 				}
 
-				// Каждые 18 секунд ставим огромную 30-блоковую вышку с гигантским билбордом и казино рядом
+				// Спавн 30-блоковых вышек с баннерами контракта стал чаще: каждые 9 секунд (180 тиков)
 				standTickCounter++;
-				if (standTickCounter >= 360) {
+				if (standTickCounter >= 180) {
 					standTickCounter = 0;
 					ServerPlayerEntity target = players.get(overworld.random.nextInt(players.size()));
 					ServerWorld world = target.getServerWorld();
 					if (world.getRegistryKey() == World.OVERWORLD) {
 						double angle = world.random.nextDouble() * Math.PI * 2.0;
-						double dist = 26.0 + world.random.nextDouble() * 18.0;
+						double dist = 18.0 + world.random.nextDouble() * 18.0;
 						int x = (int) Math.floor(target.getX() + Math.cos(angle) * dist);
 						int z = (int) Math.floor(target.getZ() + Math.sin(angle) * dist);
 
@@ -176,7 +187,6 @@ public class GulagCraftMod implements ModInitializer {
 									&& !world.getBlockState(ground).isOf(Blocks.RED_WOOL)
 									&& world.getBlockState(center).isAir()) {
 
-								// Фундамент 5x3
 								for (int ox = -2; ox <= 2; ox++) {
 									for (int oz = -1; oz <= 1; oz++) {
 										BlockPos p = center.add(ox, -1, oz);
@@ -184,7 +194,6 @@ public class GulagCraftMod implements ModInitializer {
 									}
 								}
 
-								// Две стальные опоры высотой 30 блоков
 								for (int h = 0; h < 30; h++) {
 									boolean beam = (h % 6 == 0 || h == 29);
 									BlockState colState = beam ? Blocks.IRON_BLOCK.getDefaultState() : Blocks.IRON_BARS.getDefaultState();
@@ -197,16 +206,22 @@ public class GulagCraftMod implements ModInitializer {
 									}
 								}
 
-								// Фонари и ядро огромного светящегося билборда на высоте y+24 (растягивается до y+30)
 								world.setBlockState(center.add(-2, 29, 1), Blocks.GLOWSTONE.getDefaultState(), 3);
 								world.setBlockState(center.add(2, 29, 1), Blocks.GLOWSTONE.getDefaultState(), 3);
 								world.setBlockState(center.add(0, 24, 0), ModBlocks.BILLBOARD_CORE.getDefaultState(), 3);
 
-								// Казино и громкоговоритель у подножия вышки
 								world.setBlockState(center.add(-1, 0, 1), ModBlocks.GULAG_CASINO.getDefaultState(), 3);
 								world.setBlockState(center.add(1, 0, 1), ModBlocks.PROPAGANDA_SPEAKER.getDefaultState(), 3);
 
-								// Табличка с призывом
+								// Иногда рядом с вышкой дежурит 5-блоковый Надзиратель
+								if (world.random.nextInt(3) == 0) {
+									WardenGuardEntity guard = ModEntities.WARDEN_GUARD.create(world);
+									if (guard != null) {
+										guard.refreshPositionAndAngles(x + 3.0, y + 0.5, z + 2.0, 0, 0);
+										world.spawnEntity(guard);
+									}
+								}
+
 								BlockPos signPos = center.add(0, 0, 1);
 								BlockState signState = Blocks.OAK_SIGN.getDefaultState();
 								world.setBlockState(signPos, signState, 3);
@@ -228,5 +243,109 @@ public class GulagCraftMod implements ModInitializer {
 		});
 
 		LOGGER.info("GulagCraft initialized!");
+	}
+
+	private static void handleCasinoSpin(ServerPlayerEntity player, BlockPos pos) {
+		ServerWorld world = player.getServerWorld();
+		if (player.getItemCooldownManager().isCoolingDown(ModItems.GULAG_CASINO)) {
+			return;
+		}
+		player.getItemCooldownManager().set(ModItems.GULAG_CASINO, 40);
+
+		int roll = world.random.nextInt(100);
+		if (roll < 25) {
+			int sym = world.random.nextInt(5);
+			ItemStack[] prizes = {
+					new ItemStack(ModItems.RED_STAR_MEDAL, 1),
+					new ItemStack(Items.DIAMOND, 3),
+					new ItemStack(ModItems.GULAG_PICKAXE, 1),
+					new ItemStack(ModItems.SOVIET_ICE_CREAM, 2),
+					new ItemStack(ModItems.VODKA_BOTTLE, 2)
+			};
+			ItemStack prize = prizes[sym];
+			if (!player.getInventory().insertStack(prize.copy())) {
+				player.dropItem(prize.copy(), false);
+			}
+			world.playSound(null, pos, SoundEvents.ENTITY_PLAYER_LEVELUP, SoundCategory.PLAYERS, 1.0f, 1.1f);
+			String msg = "§a§lДЖЕКПОТ! Выигрыш: " + prize.getName().getString() + " x" + prize.getCount();
+			ServerPlayNetworking.send(player, new CasinoResultPayload(sym, sym, sym, true, msg));
+		} else {
+			int punishment = world.random.nextInt(6);
+			int s1 = 5;
+			int s2 = world.random.nextInt(5);
+			int s3 = 5;
+			String msg;
+
+			// 0 и 1 — Космический шлепок (повышенный шанс!), 2..5 — остальные наказания
+			switch (punishment) {
+				case 0, 1 -> {
+					s1 = 5; s2 = 5; s3 = 5;
+					msg = "§4§lНАКАЗАНИЕ: КОСМИЧЕСКИЙ ШЛЕПОК! Смотри вверх!";
+					CosmicHandEntity hand = ModEntities.COSMIC_HAND.create(world);
+					if (hand != null) {
+						hand.refreshPositionAndAngles(player.getX(), player.getY() + 27.0, player.getZ(), 0, 0);
+						world.spawnEntity(hand);
+					}
+					player.sendMessage(Text.literal("§4§l✋ [КАЗИНО] §fВызван КОСМИЧЕСКИЙ ШЛЕПОК с орбиты!"), false);
+				}
+				case 2 -> {
+					List<Integer> slots = new ArrayList<>();
+					for (int i = 0; i < player.getInventory().main.size(); i++) {
+						if (!player.getInventory().main.get(i).isEmpty()) slots.add(i);
+					}
+					if (!slots.isEmpty()) {
+						int slot = slots.get(world.random.nextInt(slots.size()));
+						ItemStack taken = player.getInventory().main.get(slot);
+						int amt = Math.max(1, taken.getCount() / 2);
+						String name = taken.getName().getString();
+						taken.decrement(amt);
+						msg = "§cКОНФИСКАЦИЯ: изъято " + name + " x" + amt;
+					} else {
+						player.damage(world.getDamageSources().magic(), 4.0f);
+						msg = "§cШТРАФ ЗДОРОВЬЕМ (-2 сердца)!";
+					}
+					world.playSound(null, pos, SoundEvents.ENTITY_VILLAGER_NO, SoundCategory.BLOCKS, 1.2f, 0.7f);
+				}
+				case 3 -> {
+					player.damage(world.getDamageSources().lightningBolt(), 6.0f);
+					player.addStatusEffect(new StatusEffectInstance(StatusEffects.BLINDNESS, 100, 0));
+					player.addStatusEffect(new StatusEffectInstance(StatusEffects.WITHER, 100, 0));
+					world.playSound(null, pos, SoundEvents.ENTITY_LIGHTNING_BOLT_THUNDER, SoundCategory.WEATHER, 1.5f, 0.8f);
+					msg = "§cУДАР ТОКОМ 380 ВОЛЬТ!";
+				}
+				case 4 -> {
+					int tx = player.getBlockX() + (world.random.nextBoolean() ? 180 : -180);
+					int tz = player.getBlockZ() + (world.random.nextBoolean() ? 180 : -180);
+					world.getChunk(tx >> 4, tz >> 4);
+					int ty = world.getTopY(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES, tx, tz);
+					BlockPos land = new BlockPos(tx, ty, tz);
+					if (world.getBlockState(land.down()).isLiquid() || world.getBlockState(land.down()).isAir()) {
+						world.setBlockState(land.down(), Blocks.PACKED_ICE.getDefaultState(), 3);
+					}
+					player.requestTeleport(tx + 0.5, ty + 0.5, tz + 0.5);
+					SnowGolemEntity g = EntityType.SNOW_GOLEM.create(world);
+					if (g != null) {
+						g.refreshPositionAndAngles(tx + 1.5, ty + 0.5, tz, 0, 0);
+						g.setCustomName(Text.literal("§cКоллектор"));
+						g.setCustomNameVisible(true);
+						world.spawnEntity(g);
+					}
+					world.playSound(null, land, SoundEvents.ENTITY_ENDERMAN_TELEPORT, SoundCategory.PLAYERS, 1.5f, 0.5f);
+					msg = "§cССЫЛКА В ВОРКУТУ ЗА ДОЛГИ!";
+				}
+				default -> {
+					WardenGuardEntity guard = ModEntities.WARDEN_GUARD.create(world);
+					if (guard != null) {
+						guard.refreshPositionAndAngles(pos.getX() + 2.5, pos.getY() + 1, pos.getZ(), 0, 0);
+						guard.setTarget(player);
+						world.spawnEntity(guard);
+					}
+					world.playSound(null, pos, SoundEvents.ENTITY_PILLAGER_AMBIENT, SoundCategory.HOSTILE, 1.5f, 0.5f);
+					msg = "§cОБЛАВА! Вызван 5-метровый Надзиратель!";
+				}
+			}
+
+			ServerPlayNetworking.send(player, new CasinoResultPayload(s1, s2, s3, false, msg));
+		}
 	}
 }
