@@ -45,8 +45,18 @@ public final class CampNpcModels {
 		}
 		body.addChild("coat_hem", ModelPartBuilder.create().uv(16, 16).cuboid(-4.4f, 8.5f, -2.35f, 8.8f, kind == 3 ? 5 : 3, 4.7f), ModelTransform.NONE);
 		body.addChild("collar", ModelPartBuilder.create().uv(16, 16).cuboid(-4.4f, -0.4f, -2.45f, 8.8f, 2, 4.9f), ModelTransform.NONE);
+		body.addChild("left_pocket", ModelPartBuilder.create().uv(20, 20).cuboid(0.5f, 5.0f, -2.7f, 3.2f, 3.4f, 0.55f), ModelTransform.NONE);
+		body.addChild("right_pocket", ModelPartBuilder.create().uv(20, 20).cuboid(-3.7f, 5.0f, -2.7f, 3.2f, 3.4f, 0.55f), ModelTransform.NONE);
+		body.addChild("belt", ModelPartBuilder.create().uv(20, 20).cuboid(-4.55f, 7.5f, -2.55f, 9.1f, 1, 5.1f), ModelTransform.NONE);
+		root.getChild("left_leg").addChild("left_boot", ModelPartBuilder.create().uv(0, 16).cuboid(-2.2f, 8.0f, -2.5f, 4.4f, 4, 4.8f), ModelTransform.NONE);
+		root.getChild("right_leg").addChild("right_boot", ModelPartBuilder.create().uv(0, 16).cuboid(-2.2f, 8.0f, -2.5f, 4.4f, 4, 4.8f), ModelTransform.NONE);
+		root.getChild("left_arm").addChild("left_cuff", ModelPartBuilder.create().uv(40, 16).cuboid(-2.2f, 8, -2.2f, 4.4f, 2.5f, 4.4f), ModelTransform.NONE);
+		root.getChild("right_arm").addChild("right_cuff", ModelPartBuilder.create().uv(40, 16).cuboid(-2.2f, 8, -2.2f, 4.4f, 2.5f, 4.4f), ModelTransform.NONE);
 		if (kind == 2) body.addChild("apron", ModelPartBuilder.create().uv(16, 20).cuboid(-3.5f, 3, -2.6f, 7, 8, 0.5f), ModelTransform.NONE);
-		if (kind == 3) head.addChild("visor", ModelPartBuilder.create().uv(0, 0).cuboid(-4.5f, -7.4f, -6, 9, 1, 2), ModelTransform.NONE);
+		if (kind == 3) {
+			head.addChild("visor", ModelPartBuilder.create().uv(0, 0).cuboid(-4.5f, -7.4f, -6, 9, 1, 2), ModelTransform.NONE);
+			body.addChild("guard_strap", ModelPartBuilder.create().uv(20, 20).cuboid(-4.4f, 1.0f, -2.75f, 1.4f, 7, 0.5f), ModelTransform.NONE);
+		}
 		return TexturedModelData.of(data, 64, 64);
 	}
 }

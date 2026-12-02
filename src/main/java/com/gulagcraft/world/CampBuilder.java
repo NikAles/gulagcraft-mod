@@ -21,8 +21,25 @@ import net.minecraft.server.world.ServerWorld;
 import net.minecraft.text.Text;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
+import net.minecraft.util.math.Box;
 
 public class CampBuilder {
+	/** Fill the camp once, while respecting existing residents and occupied spaces. */
+	public static void expandCrew(ServerWorld world, GulagCampState camp) {
+		BlockPos c = camp.campCenter;
+		int current = world.getEntitiesByClass(PrisonerEntity.class, new Box(c).expand(34), e -> e.isAlive()).size();
+		for (int z = -10; z <= 20 && current < 16; z += 3) for (int x : new int[]{-10, -6, 4, 12, 20}) {
+			if (current >= 16) break;
+			BlockPos pos = c.add(x, 0, z);
+			if (!world.getBlockState(pos).isAir() || !world.getBlockState(pos.up()).isAir()
+					|| !world.getBlockState(pos.down()).isSolidBlock(world, pos.down())
+					|| !world.getOtherEntities(null, new Box(pos).expand(0.4), e -> e.isAlive()).isEmpty()) continue;
+			PrisonerEntity p = ModEntities.PRISONER.create(world);
+			if (p != null) { p.refreshPositionAndAngles(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, 0, 0); world.spawnEntity(p); current++; }
+		}
+		camp.crewExpanded = true;
+		camp.markDirty();
+	}
 	public static void buildStarterCamp(ServerWorld world, BlockPos center) {
 		int cx = center.getX();
 		int cy = center.getY();

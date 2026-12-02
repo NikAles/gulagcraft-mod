@@ -30,7 +30,7 @@ public class PrisonerEntity extends PathAwareEntity {
 	public PrisonerEntity(EntityType<? extends PathAwareEntity> entityType, World world) {
 		super(entityType, world);
 		this.setCustomName(Text.literal("§7Рабочий"));
-		this.setCustomNameVisible(true);
+		this.setCustomNameVisible(false);
 		if (!world.isClient && this.getMainHandStack().isEmpty()) {
 			this.equipStack(EquipmentSlot.MAINHAND, new ItemStack(ModItems.GULAG_PICKAXE));
 		}

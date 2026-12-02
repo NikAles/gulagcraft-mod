@@ -324,6 +324,10 @@ public class GulagCraftMod implements ModInitializer {
 			ServerWorld overworld = server.getOverworld();
 			GulagCampState campState = GulagCampState.getServerState(overworld);
 			List<ServerPlayerEntity> players = server.getPlayerManager().getPlayerList();
+			if (campState.campBuilt && !campState.crewExpanded && !players.isEmpty() && overworld.getTime() % 100 == 0
+					&& players.stream().anyMatch(p -> p.getWorld() == overworld && p.getBlockPos().isWithinDistance(campState.campCenter, 32))) {
+				CampBuilder.expandCrew(overworld, campState);
+			}
 			if (campState.campBuilt && !campState.railUpgraded && overworld.getTime() % 40 == 0
 					&& overworld.getChunkManager().isChunkLoaded(campState.campCenter.getX() >> 4, campState.campCenter.getZ() >> 4)) {
 				upgradeOldWorksite(overworld, campState);

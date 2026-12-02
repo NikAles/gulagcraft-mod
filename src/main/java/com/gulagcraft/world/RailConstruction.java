@@ -153,8 +153,10 @@ public final class RailConstruction {
 			world.setBlockState(foot, bed.with(BedBlock.PART, BedPart.FOOT), 3);
 			world.setBlockState(foot.south(), bed.with(BedBlock.PART, BedPart.HEAD), 3);
 		}
-		MobEntity worker = ModEntities.PRISONER.create(world);
-		if (worker != null) { worker.refreshPositionAndAngles(corner.getX() + 2.5, corner.getY() + 1, corner.getZ() + 5.5, 0, 0); world.spawnEntity(worker); }
+		for (int x : new int[]{1, 2, 4, 5}) {
+			MobEntity worker = ModEntities.PRISONER.create(world);
+			if (worker != null) { worker.refreshPositionAndAngles(corner.getX() + x + 0.5, corner.getY() + 1, corner.getZ() + 5.5, 0, 0); world.spawnEntity(worker); }
+		}
 		camp.outpostZ = z;
 		camp.markDirty();
 		for (var player : world.getPlayers()) if (player.getBlockPos().isWithinDistance(corner, 80))

@@ -16,21 +16,26 @@ final class CampWorkerRoutine {
 		BlockPos activeBase = camp.outpostZ == 0 ? camp.campCenter : camp.campCenter.add(15, 0, camp.outpostZ);
 		if (!camp.campBuilt || (!worker.getBlockPos().isWithinDistance(camp.campCenter, 45) && !worker.getBlockPos().isWithinDistance(activeBase, 45))) return;
 		GulagSchedule.Phase phase = GulagSchedule.getPhase(world.getTimeOfDay());
-		boolean mine = (worker.getUuid().hashCode() & 1) == 0;
-		BlockPos destination = camp.outpostZ > 0 && worker.getBlockPos().isWithinDistance(activeBase, 45) ? switch (phase) {
-			case MORNING_WORK, EVENING_WORK -> camp.campCenter.add(10, 0, camp.railFront - 1);
+		boolean mine = (worker.getUuid().hashCode() & 1) == 0
+				&& (camp.outpostZ == 0 || worker.getBlockPos().isWithinDistance(camp.campCenter, 35));
+		boolean forward = !mine && camp.outpostZ > 0 && worker.getBlockPos().isWithinDistance(activeBase, 45);
+		BlockPos destination = forward ? switch (phase) {
+			case MORNING_WORK, EVENING_WORK -> camp.campCenter.add(10, 0, camp.railFront);
 			default -> activeBase;
 		} : switch (phase) {
-			case MORNING_WORK, EVENING_WORK -> mine ? camp.campCenter.add(-15, 0, 6) : camp.campCenter.add(10, 0, 8);
+			case MORNING_WORK, EVENING_WORK -> mine ? camp.campCenter.add(-14, 0, 6) : camp.campCenter.add(10, 0, camp.railFront);
 			case LUNCH, DINNER -> camp.campCenter.add(14, 0, -10);
 			case SLEEP -> camp.campCenter.add(-15, 0, -16);
 			default -> camp.campCenter.add(-6, 0, -7);
 		};
-		if (worker.age % 200 == 0 && !worker.getBlockPos().isWithinDistance(destination, 4)) {
+		if (worker.age % 100 == 0 && !worker.getBlockPos().isWithinDistance(destination, 3)) {
 			worker.getNavigation().startMovingTo(destination.getX() + 0.5, destination.getY(), destination.getZ() + 0.5, 0.8);
 		}
-		if (phase.workShift && worker.age % 60 == 0 && worker.getBlockPos().isWithinDistance(destination, 5)) {
-			worker.swingHand(Hand.MAIN_HAND);
+		if (phase.workShift && worker.age % 40 == 0 && worker.getBlockPos().isWithinDistance(destination, 5)) {
+			if (worker instanceof PrisonerEntity) {
+				if (mine) CampWorkActions.mine(world, camp, worker);
+				else CampWorkActions.buildRail(world, camp, worker);
+			} else worker.swingHand(Hand.MAIN_HAND);
 		}
 	}
 }
