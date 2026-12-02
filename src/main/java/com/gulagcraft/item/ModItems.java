@@ -105,6 +105,9 @@ public class ModItems {
 	public static final Item FOOD_COUPON = register("food_coupon",
 			new FoodCouponItem(new Item.Settings().maxCount(32)));
 
+	public static final Item LABOR_DAY = register("labor_day",
+			new Item(new Item.Settings().maxCount(64)));
+
 	public static final Item USHANKA_HAT = register("ushanka_hat",
 			new ArmorItem(ModArmorMaterials.GULAG_CLOTH, ArmorItem.Type.HELMET, new Item.Settings().maxDamage(180)));
 
@@ -116,6 +119,12 @@ public class ModItems {
 
 	public static final Item WARDEN_GUARD_SPAWN_EGG = register("warden_guard_spawn_egg",
 			new SpawnEggItem(ModEntities.WARDEN_GUARD, 0x3E4636, 0xB52020, new Item.Settings()));
+
+	public static final Item PRISONER_SPAWN_EGG = register("prisoner_spawn_egg",
+			new SpawnEggItem(ModEntities.PRISONER, 0x454A54, 0xC8C8CC, new Item.Settings()));
+
+	public static final Item CAMP_VENDOR_SPAWN_EGG = register("camp_vendor_spawn_egg",
+			new SpawnEggItem(ModEntities.CAMP_VENDOR, 0x5A4834, 0xE0C880, new Item.Settings()));
 
 	public static final Item PROPAGANDA_SPEAKER = register("propaganda_speaker",
 			new BlockItem(ModBlocks.PROPAGANDA_SPEAKER, new Item.Settings()));

@@ -28,5 +28,17 @@
   "entity.gulagcraft.shtefanov": "Штефанов",
   "entity.gulagcraft.warden_guard": "Надзиратель",
   "entity.gulagcraft.cosmic_hand": "Космическая рука",
-  "subtitles.gulagcraft.stalin_speech": "Голос Вождя из громкоговорителя"
+  "subtitles.gulagcraft.stalin_speech": "Речь Сталина из громкоговорителя",
+  "item.gulagcraft.labor_day": "Трудодень (Талон)",
+  "item.gulagcraft.prisoner_spawn_egg": "Яйцо призыва Рабочего",
+  "item.gulagcraft.camp_vendor_spawn_egg": "Яйцо призыва Завхоза",
+  "entity.gulagcraft.prisoner": "Рабочий",
+  "entity.gulagcraft.camp_vendor": "Завхоз",
+  "entity.gulagcraft.bomber": "Бомбардировщик",
+  "entity.gulagcraft.military_vehicle": "Военная техника",
+  "subtitles.gulagcraft.bomber_flyby": "Гул бомбардировщика",
+  "subtitles.gulagcraft.tank_diesel": "Рёв танка вдалеке",
+  "subtitles.gulagcraft.truck_drive": "Грузовик проезжает мимо",
+  "subtitles.gulagcraft.distant_war": "Выстрелы вдалеке",
+  "subtitles.gulagcraft.factory_workers": "Шум завода и голоса вдалеке"
 }

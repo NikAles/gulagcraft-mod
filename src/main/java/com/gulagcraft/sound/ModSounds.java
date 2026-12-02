@@ -7,12 +7,17 @@ import net.minecraft.sound.SoundEvent;
 import net.minecraft.util.Identifier;
 
 public class ModSounds {
-	public static final Identifier STALIN_SPEECH_ID = Identifier.of(GulagCraftMod.MOD_ID, "stalin_speech");
-	public static final SoundEvent STALIN_SPEECH = Registry.register(
-			Registries.SOUND_EVENT,
-			STALIN_SPEECH_ID,
-			SoundEvent.of(STALIN_SPEECH_ID)
-	);
+	public static final SoundEvent STALIN_SPEECH = register("stalin_speech");
+	public static final SoundEvent BOMBER_FLYBY = register("bomber_flyby");
+	public static final SoundEvent TANK_DIESEL = register("tank_diesel");
+	public static final SoundEvent TRUCK_DRIVE = register("truck_drive");
+	public static final SoundEvent DISTANT_WAR = register("distant_war");
+	public static final SoundEvent FACTORY_WORKERS = register("factory_workers");
+
+	private static SoundEvent register(String name) {
+		Identifier id = Identifier.of(GulagCraftMod.MOD_ID, name);
+		return Registry.register(Registries.SOUND_EVENT, id, SoundEvent.of(id));
+	}
 
 	public static void initialize() {
 	}

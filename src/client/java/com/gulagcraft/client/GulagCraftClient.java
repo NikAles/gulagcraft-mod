@@ -3,16 +3,24 @@ package com.gulagcraft.client;
 import com.gulagcraft.GulagCraftMod;
 import com.gulagcraft.block.ModBlockEntities;
 import com.gulagcraft.block.ModBlocks;
+import com.gulagcraft.client.gui.CampShopScreen;
 import com.gulagcraft.client.gui.CasinoScreen;
 import com.gulagcraft.client.gui.LeafletBookScreen;
+import com.gulagcraft.client.gui.ShtefanovDialogScreen;
 import com.gulagcraft.client.render.BillboardBlockEntityRenderer;
+import com.gulagcraft.client.render.BomberRenderer;
 import com.gulagcraft.client.render.CosmicHandRenderer;
+import com.gulagcraft.client.render.MilitaryVehicleRenderer;
+import com.gulagcraft.client.render.NpcRenderer;
 import com.gulagcraft.client.render.WardenGuardRenderer;
 import com.gulagcraft.entity.ModEntities;
-import com.gulagcraft.entity.ShtefanovEntity;
 import com.gulagcraft.network.CasinoResultPayload;
 import com.gulagcraft.network.OpenCasinoPayload;
 import com.gulagcraft.network.OpenLeafletPayload;
+import com.gulagcraft.network.OpenShopPayload;
+import com.gulagcraft.network.OpenShtefanovPayload;
+import com.gulagcraft.network.ShtefanovResultPayload;
+import com.gulagcraft.util.GulagSchedule;
 import com.gulagcraft.util.LeafletTexts;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.blockrenderlayer.v1.BlockRenderLayerMap;
@@ -23,9 +31,6 @@ import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.render.block.entity.BlockEntityRendererFactories;
-import net.minecraft.client.render.entity.BipedEntityRenderer;
-import net.minecraft.client.render.entity.model.BipedEntityModel;
-import net.minecraft.client.render.entity.model.EntityModelLayers;
 import net.minecraft.entity.effect.StatusEffects;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.sound.SoundCategory;
@@ -36,7 +41,10 @@ import net.minecraft.util.Identifier;
 import net.minecraft.util.math.Vec3d;
 
 public class GulagCraftClient implements ClientModInitializer {
-	private static final Identifier SHTEFANOV_TEXTURE = Identifier.of(GulagCraftMod.MOD_ID, "textures/entity/shtefanov.png");
+	private static final Identifier SHTEFANOV_TEX = Identifier.of(GulagCraftMod.MOD_ID, "textures/entity/shtefanov.png");
+	private static final Identifier PRISONER_TEX = Identifier.of(GulagCraftMod.MOD_ID, "textures/entity/prisoner.png");
+	private static final Identifier VENDOR_TEX = Identifier.of(GulagCraftMod.MOD_ID, "textures/entity/camp_vendor.png");
+
 	private static boolean lookingAtStalin = false;
 	private static boolean wasLookingAtStalin = false;
 	private static int factorySoundTimer = 0;
@@ -48,39 +56,54 @@ public class GulagCraftClient implements ClientModInitializer {
 		BlockRenderLayerMap.INSTANCE.putBlock(ModBlocks.BARBED_WIRE, RenderLayer.getCutout());
 		BlockEntityRendererFactories.register(ModBlockEntities.BILLBOARD, BillboardBlockEntityRenderer::new);
 
-		EntityRendererRegistry.register(ModEntities.SHTEFANOV, context ->
-				new BipedEntityRenderer<ShtefanovEntity, BipedEntityModel<ShtefanovEntity>>(
-						context,
-						new BipedEntityModel<>(context.getPart(EntityModelLayers.PLAYER)),
-						0.5f
-				) {
-					@Override
-					public Identifier getTexture(ShtefanovEntity entity) {
-						return SHTEFANOV_TEXTURE;
-					}
-				}
-		);
+		EntityRendererRegistry.register(ModEntities.SHTEFANOV, ctx -> new NpcRenderer<>(ctx, SHTEFANOV_TEX));
+		EntityRendererRegistry.register(ModEntities.PRISONER, ctx -> new NpcRenderer<>(ctx, PRISONER_TEX));
+		EntityRendererRegistry.register(ModEntities.CAMP_VENDOR, ctx -> new NpcRenderer<>(ctx, VENDOR_TEX));
 		EntityRendererRegistry.register(ModEntities.WARDEN_GUARD, WardenGuardRenderer::new);
 		EntityRendererRegistry.register(ModEntities.COSMIC_HAND, CosmicHandRenderer::new);
+		EntityRendererRegistry.register(ModEntities.BOMBER, BomberRenderer::new);
+		EntityRendererRegistry.register(ModEntities.MILITARY_VEHICLE, MilitaryVehicleRenderer::new);
 
 		ClientPlayNetworking.registerGlobalReceiver(OpenLeafletPayload.ID, (payload, context) -> {
 			int idx = payload.textIndex();
 			String text = LeafletTexts.get(idx);
-			context.client().execute(() ->
-					context.client().setScreen(new LeafletBookScreen(idx, text))
-			);
+			context.client().execute(() -> context.client().setScreen(new LeafletBookScreen(idx, text)));
 		});
 
 		ClientPlayNetworking.registerGlobalReceiver(OpenCasinoPayload.ID, (payload, context) -> {
-			context.client().execute(() ->
-					context.client().setScreen(new CasinoScreen(payload.pos()))
-			);
+			context.client().execute(() -> context.client().setScreen(new CasinoScreen(payload.pos())));
 		});
 
 		ClientPlayNetworking.registerGlobalReceiver(CasinoResultPayload.ID, (payload, context) -> {
 			context.client().execute(() -> {
 				if (context.client().currentScreen instanceof CasinoScreen screen) {
 					screen.applyServerResult(payload.s1(), payload.s2(), payload.s3(), payload.won(), payload.message());
+				}
+			});
+		});
+
+		ClientPlayNetworking.registerGlobalReceiver(OpenShopPayload.ID, (payload, context) -> {
+			int bal = payload.laborDays();
+			context.client().execute(() -> {
+				if (context.client().currentScreen instanceof CampShopScreen shop) {
+					shop.updateBalance(bal);
+				} else {
+					context.client().setScreen(new CampShopScreen(bal));
+				}
+			});
+		});
+
+		ClientPlayNetworking.registerGlobalReceiver(OpenShtefanovPayload.ID, (payload, context) -> {
+			int st = payload.questStage();
+			context.client().execute(() -> context.client().setScreen(new ShtefanovDialogScreen(st)));
+		});
+
+		ClientPlayNetworking.registerGlobalReceiver(ShtefanovResultPayload.ID, (payload, context) -> {
+			int st = payload.questStage();
+			String msg = payload.message();
+			context.client().execute(() -> {
+				if (context.client().currentScreen instanceof ShtefanovDialogScreen dlg) {
+					dlg.updateQuestResult(st, msg);
 				}
 			});
 		});
@@ -123,7 +146,7 @@ public class GulagCraftClient implements ClientModInitializer {
 
 			// 3. Тяжёлые металлические звуки и звуки работающего завода вдалеке
 			factorySoundTimer++;
-			if (factorySoundTimer >= 110 + rand.nextInt(90)) {
+			if (factorySoundTimer >= 120 + rand.nextInt(90)) {
 				factorySoundTimer = 0;
 				double angle = rand.nextDouble() * Math.PI * 2.0;
 				double dist = 14.0 + rand.nextDouble() * 12.0;
@@ -144,9 +167,8 @@ public class GulagCraftClient implements ClientModInitializer {
 				client.world.playSound(sx, sy, sz, sound, SoundCategory.AMBIENT, 0.9f, pitch, true);
 			}
 
-			// Низкий фоновый гул завода / ветра Сибири
 			droneSoundTimer++;
-			if (droneSoundTimer >= 95) {
+			if (droneSoundTimer >= 100) {
 				droneSoundTimer = 0;
 				double angle = rand.nextDouble() * Math.PI * 2.0;
 				double sx = client.player.getX() + Math.cos(angle) * 12.0;
@@ -154,10 +176,10 @@ public class GulagCraftClient implements ClientModInitializer {
 				SoundEvent ambient = rand.nextBoolean()
 						? SoundEvents.BLOCK_BEACON_AMBIENT
 						: SoundEvents.AMBIENT_BASALT_DELTAS_MOOD.value();
-				client.world.playSound(sx, client.player.getY(), sz, ambient, SoundCategory.AMBIENT, 0.6f, 0.28f, true);
+				client.world.playSound(sx, client.player.getY(), sz, ambient, SoundCategory.AMBIENT, 0.55f, 0.28f, true);
 			}
 
-			// 4. Проверка взгляда на солнце-Сталина или луну-Сталина (только если видно небо, не сквозь блоки)
+			// 4. Проверка взгляда на солнце/луну Сталина (не сквозь блоки)
 			if (client.world.isSkyVisible(client.player.getBlockPos().up())) {
 				float skyAngle = client.world.getSkyAngle(1.0F);
 				double sunRad = skyAngle * Math.PI * 2.0;
@@ -182,16 +204,27 @@ public class GulagCraftClient implements ClientModInitializer {
 
 		HudRenderCallback.EVENT.register((drawContext, renderTickCounter) -> {
 			MinecraftClient client = MinecraftClient.getInstance();
-			if (client.player == null) return;
+			if (client.player == null || client.world == null) return;
 			int w = drawContext.getScaledWindowWidth();
 			int h = drawContext.getScaledWindowHeight();
 
-			// Постоянный депрессивный тёмно-серый фильтр и мрачная виньетка по краям экрана
+			// Депрессивный фильтр и тёмная виньетка
 			drawContext.fill(0, 0, w, h, 0x360D0F13);
 			drawContext.fillGradient(0, 0, w, h / 4, 0xA8050608, 0x00050608);
 			drawContext.fillGradient(0, h - h / 4, w, h, 0x00050608, 0xA8050608);
 
-			// Усиленный страшный фильтр при поедании Советского мороженого
+			// Полоска распорядка дня вверху экрана
+			if (client.currentScreen == null) {
+				long time = client.world.getTimeOfDay();
+				String clock = GulagSchedule.formatClock(time);
+				GulagSchedule.Phase phase = GulagSchedule.getPhase(time);
+				String banner = "§f" + clock + "  |  " + phase.title;
+				int bw = client.textRenderer.getWidth(banner) + 16;
+				drawContext.fill(w / 2 - bw / 2, 4, w / 2 + bw / 2, 18, 0xAA121418);
+				drawContext.drawBorder(w / 2 - bw / 2, 4, bw, 14, 0xFF555555);
+				drawContext.drawCenteredTextWithShadow(client.textRenderer, Text.literal(banner), w / 2, 7, 0xFFFFFF);
+			}
+
 			if (client.player.hasStatusEffect(StatusEffects.DARKNESS)) {
 				drawContext.fill(0, 0, w, h, 0x70101014);
 				drawContext.drawCenteredTextWithShadow(
@@ -203,7 +236,6 @@ public class GulagCraftClient implements ClientModInitializer {
 				);
 			}
 
-			// Надпись перед лицом при взгляде на солнце/луну Сталина
 			if (lookingAtStalin) {
 				drawContext.fill(0, 0, w, h, 0x35450000);
 				drawContext.drawCenteredTextWithShadow(

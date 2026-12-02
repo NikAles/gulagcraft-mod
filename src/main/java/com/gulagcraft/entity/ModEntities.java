@@ -17,6 +17,22 @@ public class ModEntities {
 					.build()
 	);
 
+	public static final EntityType<PrisonerEntity> PRISONER = Registry.register(
+			Registries.ENTITY_TYPE,
+			Identifier.of(GulagCraftMod.MOD_ID, "prisoner"),
+			EntityType.Builder.create(PrisonerEntity::new, SpawnGroup.CREATURE)
+					.dimensions(0.6f, 1.95f)
+					.build()
+	);
+
+	public static final EntityType<CampVendorEntity> CAMP_VENDOR = Registry.register(
+			Registries.ENTITY_TYPE,
+			Identifier.of(GulagCraftMod.MOD_ID, "camp_vendor"),
+			EntityType.Builder.create(CampVendorEntity::new, SpawnGroup.CREATURE)
+					.dimensions(0.6f, 1.95f)
+					.build()
+	);
+
 	public static final EntityType<WardenGuardEntity> WARDEN_GUARD = Registry.register(
 			Registries.ENTITY_TYPE,
 			Identifier.of(GulagCraftMod.MOD_ID, "warden_guard"),
@@ -33,8 +49,26 @@ public class ModEntities {
 					.build()
 	);
 
+	public static final EntityType<BomberEntity> BOMBER = Registry.register(
+			Registries.ENTITY_TYPE,
+			Identifier.of(GulagCraftMod.MOD_ID, "bomber"),
+			EntityType.Builder.create(BomberEntity::new, SpawnGroup.MISC)
+					.dimensions(6.0f, 3.0f)
+					.build()
+	);
+
+	public static final EntityType<MilitaryVehicleEntity> MILITARY_VEHICLE = Registry.register(
+			Registries.ENTITY_TYPE,
+			Identifier.of(GulagCraftMod.MOD_ID, "military_vehicle"),
+			EntityType.Builder.create(MilitaryVehicleEntity::new, SpawnGroup.MISC)
+					.dimensions(4.0f, 3.0f)
+					.build()
+	);
+
 	public static void initialize() {
 		FabricDefaultAttributeRegistry.register(SHTEFANOV, ShtefanovEntity.createAttributes());
+		FabricDefaultAttributeRegistry.register(PRISONER, PrisonerEntity.createAttributes());
+		FabricDefaultAttributeRegistry.register(CAMP_VENDOR, CampVendorEntity.createAttributes());
 		FabricDefaultAttributeRegistry.register(WARDEN_GUARD, WardenGuardEntity.createAttributes());
 	}
 }

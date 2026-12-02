@@ -4,10 +4,38 @@
     "sounds": [
       "gulagcraft:stalin_1",
       "gulagcraft:stalin_2",
-      "gulagcraft:stalin_3",
-      "gulagcraft:stalin_4",
-      "gulagcraft:stalin_5",
-      "gulagcraft:stalin_6"
+      "gulagcraft:stalin_3"
+    ]
+  },
+  "bomber_flyby": {
+    "subtitle": "subtitles.gulagcraft.bomber_flyby",
+    "sounds": [
+      "gulagcraft:bomber_flyby"
+    ]
+  },
+  "tank_diesel": {
+    "subtitle": "subtitles.gulagcraft.tank_diesel",
+    "sounds": [
+      "gulagcraft:tank_diesel"
+    ]
+  },
+  "truck_drive": {
+    "subtitle": "subtitles.gulagcraft.truck_drive",
+    "sounds": [
+      "gulagcraft:truck_drive"
+    ]
+  },
+  "distant_war": {
+    "subtitle": "subtitles.gulagcraft.distant_war",
+    "sounds": [
+      "gulagcraft:distant_war",
+      "gulagcraft:distant_gunshot"
+    ]
+  },
+  "factory_workers": {
+    "subtitle": "subtitles.gulagcraft.factory_workers",
+    "sounds": [
+      "gulagcraft:factory_workers_distant"
     ]
   }
 }
