@@ -1,0 +1,38 @@
+{
+	"schemaVersion": 1,
+	"id": "gulagcraft",
+	"version": "${version}",
+	"name": "GulagCraft",
+	"description": "Симулятор каторги, коллективизации и сурового неба.",
+	"authors": [
+		"Me!"
+	],
+	"contact": {
+		"homepage": "https://fabricmc.net/",
+		"sources": "https://github.com/FabricMC/fabric-example-mod"
+	},
+	"license": "CC0-1.0",
+	"icon": "assets/modid/icon.png",
+	"environment": "*",
+	"entrypoints": {
+		"main": [
+			"com.gulagcraft.GulagCraftMod"
+		],
+		"client": [
+			"com.gulagcraft.client.GulagCraftClient"
+		]
+	},
+	"mixins": [
+		"modid.mixins.json",
+		{
+			"config": "modid.client.mixins.json",
+			"environment": "client"
+		}
+	],
+	"depends": {
+		"fabricloader": ">=0.16.10",
+		"minecraft": "~1.21.1",
+		"java": ">=21",
+		"fabric-api": "*"
+	}
+}
