@@ -58,6 +58,8 @@ import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Vec3d;
+import net.minecraft.particle.ParticleTypes;
+import net.minecraft.util.Hand;
 import net.minecraft.world.Heightmap;
 import net.minecraft.world.World;
 import org.slf4j.Logger;
@@ -78,8 +80,8 @@ public class GulagCraftMod implements ModInitializer {
 
 	private static final Map<UUID, Integer> IDLE_TICKS = new HashMap<>();
 	private static final Map<BlockPos, Integer> COAL_REGEN_TIMERS = new HashMap<>();
-	private static final Map<BlockPos, UUID> PENDING_RAILS = new HashMap<>();
-	private static final Set<BlockPos> PAID_RAILS = new HashSet<>();
+	private static final Map<UUID, Integer> RAIL_WORK = new HashMap<>();
+	private static final Map<UUID, Long> RAIL_LAST_HIT = new HashMap<>();
 
 	private static int leafletTickCounter = 0;
 	private static int standTickCounter = 60;
@@ -214,36 +216,41 @@ public class GulagCraftMod implements ModInitializer {
 
 		// Укладка рельсов на стройке железной дороги: сброс простоя +2 Трудодня
 		UseBlockCallback.EVENT.register((player, world, hand, hitResult) -> {
-			ItemStack held = player.getStackInHand(hand);
-			if (!world.isClient && world.getRegistryKey() == World.OVERWORLD && held.isOf(Items.RAIL) && !player.isCreative() && !player.isSpectator()) {
-				if (player instanceof ServerPlayerEntity sp) {
-					GulagCampState camp = GulagCampState.getServerState(sp.getServer().getOverworld());
-					BlockPos target = hitResult.getBlockPos().offset(hitResult.getSide());
-					BlockPos relative = target.subtract(camp.campCenter);
-					if (camp.campBuilt && GulagSchedule.getPhase(world.getTimeOfDay()).workShift
-							&& relative.getX() == 8 && relative.getY() == 0 && relative.getZ() >= 8 && relative.getZ() <= 17
-							&& world.getBlockState(target).isAir() && !PAID_RAILS.contains(target)) {
-						PENDING_RAILS.putIfAbsent(target.toImmutable(), sp.getUuid());
-					}
-				}
+			if (hand != Hand.MAIN_HAND || !world.getBlockState(hitResult.getBlockPos()).isOf(ModBlocks.RAIL_WORK)) return ActionResult.PASS;
+			if (world.isClient) return ActionResult.SUCCESS;
+			if (!(player instanceof ServerPlayerEntity sp) || world.getRegistryKey() != World.OVERWORLD || player.isCreative() || player.isSpectator()) return ActionResult.PASS;
+			GulagCampState camp = GulagCampState.getServerState(sp.getServer().getOverworld());
+			BlockPos pos = hitResult.getBlockPos();
+			BlockPos relative = pos.subtract(camp.campCenter);
+			if (!camp.campBuilt || relative.getX() != 8 || relative.getY() != 0 || relative.getZ() < 2 || relative.getZ() > 17) return ActionResult.PASS;
+			if (!GulagSchedule.getPhase(world.getTimeOfDay()).workShift) {
+				sp.sendMessage(Text.literal("§7Работы на пути начнутся в смену."), true);
+				return ActionResult.SUCCESS;
 			}
-			return ActionResult.PASS;
+			long now = world.getTime();
+			if (now - RAIL_LAST_HIT.getOrDefault(sp.getUuid(), -100L) < 12) return ActionResult.SUCCESS;
+			RAIL_LAST_HIT.put(sp.getUuid(), now);
+			int progress = RAIL_WORK.getOrDefault(sp.getUuid(), 0) + 1;
+			sp.swingHand(Hand.MAIN_HAND, true);
+			world.playSound(null, pos, SoundEvents.BLOCK_ANVIL_LAND, SoundCategory.BLOCKS, 0.45f, 1.3f);
+			((ServerWorld) world).spawnParticles(ParticleTypes.CRIT, pos.getX() + 0.5, pos.getY() + 0.4, pos.getZ() + 0.5, 5, 0.3, 0.1, 0.3, 0.04);
+			IDLE_TICKS.put(sp.getUuid(), 0);
+			stopGuardPursuit((ServerWorld) world, sp);
+			if (progress >= 3) {
+				RAIL_WORK.remove(sp.getUuid());
+				giveLaborDays(sp, 2);
+				sp.sendMessage(Text.literal("§a+2 трудодня §7— участок закреплён"), true);
+			} else {
+				RAIL_WORK.put(sp.getUuid(), progress);
+				sp.sendMessage(Text.literal("§7Закрепление пути: " + progress + "/3"), true);
+			}
+			return ActionResult.SUCCESS;
 		});
 
 		ServerTickEvents.END_SERVER_TICK.register(server -> {
 			ServerWorld overworld = server.getOverworld();
 			GulagCampState campState = GulagCampState.getServerState(overworld);
 			List<ServerPlayerEntity> players = server.getPlayerManager().getPlayerList();
-			for (Map.Entry<BlockPos, UUID> entry : PENDING_RAILS.entrySet()) {
-				ServerPlayerEntity worker = server.getPlayerManager().getPlayer(entry.getValue());
-				if (worker != null && overworld.getBlockState(entry.getKey()).isOf(Blocks.RAIL) && PAID_RAILS.add(entry.getKey())) {
-					IDLE_TICKS.put(worker.getUuid(), 0);
-					stopGuardPursuit(overworld, worker);
-					giveLaborDays(worker, 2);
-					worker.sendMessage(Text.literal("§a+2 Трудодня §7(строительство ж/д пути)"), true);
-				}
-			}
-			PENDING_RAILS.clear();
 
 			// Регенерация угольного забоя
 			if (!COAL_REGEN_TIMERS.isEmpty()) {
@@ -263,18 +270,6 @@ public class GulagCraftMod implements ModInitializer {
 				}
 			}
 
-			// Разрушение части рельс морозом раз в 45 секунд для бесконечной стройки
-			if (campState.campBuilt) {
-				railDecayCounter++;
-				if (railDecayCounter >= 900) {
-					railDecayCounter = 0;
-					BlockPos railStart = campState.campCenter.add(8, 0, 8 + overworld.random.nextInt(10));
-					if (overworld.getBlockState(railStart).isOf(Blocks.RAIL)) {
-						overworld.setBlockState(railStart, Blocks.AIR.getDefaultState(), 3);
-						PAID_RAILS.remove(railStart);
-					}
-				}
-			}
 
 			// Проверка смены фазы распорядка дня
 			GulagSchedule.Phase phase = GulagSchedule.getPhase(overworld.getTimeOfDay());
@@ -291,6 +286,23 @@ public class GulagCraftMod implements ModInitializer {
 			// Контроль Надзирателей за работой / ночным режимом + усталость с кайлом
 			for (ServerPlayerEntity player : players) {
 				boolean insideCamp = player.getWorld() == overworld && campState.campBuilt && player.getBlockPos().isWithinDistance(campState.campCenter, 30);
+				if (player.getWorld() == overworld && campState.campBuilt && !player.isCreative() && !player.isSpectator()) {
+					double dx = player.getX() - campState.campCenter.getX();
+					double dz = player.getZ() - campState.campCenter.getZ();
+					double distance = Math.sqrt(dx * dx + dz * dz);
+					int stage = campState.getQuestStage(player.getUuid());
+					if (stage == 4 && distance >= 110) {
+						campState.setQuestStage(player.getUuid(), 5);
+						player.sendMessage(Text.literal("§6§lПОБЕГ УДАЛСЯ! §fШтефанов помог пройти через тундру. Теперь ты свободен."), false);
+						overworld.playSound(null, player.getBlockPos(), SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundCategory.PLAYERS, 1.0f, 1.0f);
+					} else if (stage < 5 && distance >= 50 && overworld.getTime() % 80 == 0) {
+						if (distance >= 65) {
+							player.damage(overworld.getDamageSources().freeze(), stage == 4 ? 1.0f : 4.0f);
+							player.addStatusEffect(new StatusEffectInstance(StatusEffects.SLOWNESS, 100, stage == 4 ? 0 : 1));
+							player.sendMessage(Text.literal(stage == 4 ? "§bМетель бьёт в лицо. Держись курса — укрытие уже близко." : "§bСмертельный холод! Вернись или подготовь побег со Штефановым."), true);
+						} else player.sendMessage(Text.literal("§bЗа лагерем начинается опасная зона холода."), true);
+					}
+				}
 				if (!player.isCreative() && !player.isSpectator() && insideCamp && phase.workShift) {
 					int idle = IDLE_TICKS.getOrDefault(player.getUuid(), 0) + 1;
 					if (idle >= 360) {
@@ -389,10 +401,10 @@ public class GulagCraftMod implements ModInitializer {
 					BomberEntity bomber = ModEntities.BOMBER.create(overworld);
 					if (bomber != null) {
 						double dirX = overworld.random.nextBoolean() ? 0.85 : -0.85;
-						double startX = target.getX() - dirX * 55.0;
-						double startZ = target.getZ() + (overworld.random.nextDouble() - 0.5) * 24.0;
-						bomber.refreshPositionAndAngles(startX, target.getY() + 34.0, startZ, 0, 0);
-						bomber.setVelocity(new Vec3d(dirX, 0, 0.1));
+						double startX = target.getX() - Math.signum(dirX) * 28.0;
+						double startZ = target.getZ() + (overworld.random.nextDouble() - 0.5) * 8.0;
+						bomber.refreshPositionAndAngles(startX, target.getY() + 22.0, startZ, 0, 0);
+						bomber.setVelocity(new Vec3d(dirX, 0, 0));
 						overworld.spawnEntity(bomber);
 					}
 				}
@@ -584,26 +596,27 @@ public class GulagCraftMod implements ModInitializer {
 					player.getInventory().offerOrDrop(new ItemStack(ModItems.RED_STAR_MEDAL));
 					state.setQuestStage(player.getUuid(), 3);
 					overworld.playSound(null, player.getBlockPos(), SoundEvents.ENTITY_PLAYER_LEVELUP, SoundCategory.PLAYERS, 1.0f, 1.0f);
-					ServerPlayNetworking.send(player, new ShtefanovResultPayload(3, "§aПревосходно! +12 трудодней и орден. Теперь принеси 8 рельсов и 8 кусков угля."));
+					ServerPlayNetworking.send(player, new ShtefanovResultPayload(3, "§aДежурный отвлечён. Для дороги через тундру принеси 8 угля и 2 баланды."));
 				} else {
 					if (hasBelomor) player.getInventory().offerOrDrop(new ItemStack(ModItems.BELOMOR_PACK));
 					ServerPlayNetworking.send(player, new ShtefanovResultPayload(2, "§cНужны пачка «Беломора» и банка шпрот."));
 				}
 			}
 			case 3 -> {
-				boolean hasTicket = consumeItems(player, Items.RAIL, 8);
+				boolean hasTicket = consumeItems(player, ModItems.BALANDA, 2);
 				if (hasTicket && consumeItems(player, Items.COAL, 8)) {
 					giveLaborDays(player, 20);
-					player.getInventory().offerOrDrop(new ItemStack(ModItems.HANDCUFFS, 2));
+					player.getInventory().offerOrDrop(new ItemStack(Items.BREAD, 4));
 					state.setQuestStage(player.getUuid(), 4);
 					overworld.playSound(null, player.getBlockPos(), SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundCategory.PLAYERS, 1.2f, 1.0f);
-					ServerPlayNetworking.send(player, new ShtefanovResultPayload(4, "§6§lСЮЖЕТ ПРОЙДЕН! +20 Трудодней и Наручники. Теперь ты знаешь всю правду о лагере!"));
+					ServerPlayNetworking.send(player, new ShtefanovResultPayload(4, "§eПлан готов. Иди за пределы лагеря на 110 блоков. Холод ослаблен, но торопись!"));
 				} else {
-					if (hasTicket) player.getInventory().offerOrDrop(new ItemStack(Items.RAIL, 8));
-					ServerPlayNetworking.send(player, new ShtefanovResultPayload(3, "§cНужны 8 рельсов и 8 кусков угля."));
+					if (hasTicket) player.getInventory().offerOrDrop(new ItemStack(ModItems.BALANDA, 2));
+					ServerPlayNetworking.send(player, new ShtefanovResultPayload(3, "§cНужны 2 баланды и 8 кусков угля."));
 				}
 			}
-			default -> ServerPlayNetworking.send(player, new ShtefanovResultPayload(4, "§aВсе сюжетные задания уже выполнены, товарищ!"));
+			case 4 -> ServerPlayNetworking.send(player, new ShtefanovResultPayload(4, "§eПора уходить: пройди 110 блоков от лагеря. Не останавливайся в метели."));
+			default -> ServerPlayNetworking.send(player, new ShtefanovResultPayload(5, "§aТы выбрался. Береги себя."));
 		}
 	}
 

@@ -9,6 +9,9 @@ import net.minecraft.registry.Registry;
 import net.minecraft.util.Identifier;
 
 public class ModBlocks {
+	public static final Block RAIL_WORK = Registry.register(Registries.BLOCK,
+			Identifier.of(GulagCraftMod.MOD_ID, "rail_work"),
+			new RailWorkBlock(AbstractBlock.Settings.copy(Blocks.IRON_BLOCK).strength(4.0f).nonOpaque()));
 	public static final Block PROPAGANDA_SPEAKER = Registry.register(
 			Registries.BLOCK,
 			Identifier.of(GulagCraftMod.MOD_ID, "propaganda_speaker"),

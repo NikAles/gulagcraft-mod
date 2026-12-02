@@ -58,15 +58,12 @@ public class CampBuilder {
 			}
 		}
 
-		// 2. Периметр лагеря: каменная стена + решётка + колючая проволока сверху (51x51)
-		for (int i = -25; i <= 25; i++) {
-			buildWallSegment(world, new BlockPos(cx + i, cy, cz - 25));
-			if (Math.abs(i) > 3) {
-				// Южная сторона с проёмом для ворот
-				buildWallSegment(world, new BlockPos(cx + i, cy, cz + 25));
+		// Открытая граница: редкие столбы отмечают край обжитой территории.
+		for (int i = -21; i <= 21; i += 7) {
+			for (BlockPos post : new BlockPos[]{new BlockPos(cx + i, cy, cz - 25), new BlockPos(cx - 25, cy, cz + i), new BlockPos(cx + 25, cy, cz + i)}) {
+				world.setBlockState(post, Blocks.STRIPPED_SPRUCE_LOG.getDefaultState(), 3);
+				world.setBlockState(post.up(), Blocks.SPRUCE_FENCE.getDefaultState(), 3);
 			}
-			buildWallSegment(world, new BlockPos(cx - 25, cy, cz + i));
-			buildWallSegment(world, new BlockPos(cx + 25, cy, cz + i));
 		}
 
 		// Арка ворот на юге
@@ -97,6 +94,7 @@ public class CampBuilder {
 
 		// 6. Рабочая зона 2: Строительство железной дороги (восток)
 		buildRailwaySite(world, new BlockPos(cx + 7, cy, cz + 2));
+		buildYardDetails(world, center);
 
 		// 7. Центр двора: Бюст Вождя, Громкоговоритель и подпольное Казино
 		world.setBlockState(new BlockPos(cx, cy, cz - 2), Blocks.STONE_BRICKS.getDefaultState(), 3);
@@ -255,19 +253,41 @@ public class CampBuilder {
 			if (dz % 2 == 0) {
 				world.setBlockState(origin.add(1, -1, dz), Blocks.DARK_OAK_PLANKS.getDefaultState(), 3);
 			}
-			// Половину рельс ставим сразу, вторую половину игрок строит сам!
-			if (dz < 6) {
-				world.setBlockState(origin.add(1, 0, dz), Blocks.RAIL.getDefaultState(), 3);
-			}
+			world.setBlockState(origin.add(1, 0, dz), ModBlocks.RAIL_WORK.getDefaultState(), 3);
 		}
 		BlockPos railChest = origin.add(-1, 0, 0);
 		world.setBlockState(railChest, Blocks.CHEST.getDefaultState(), 3);
 		if (world.getBlockEntity(railChest) instanceof ChestBlockEntity chest) {
-			chest.setStack(0, new ItemStack(Items.RAIL, 64));
-			chest.setStack(1, new ItemStack(Items.RAIL, 64));
+			chest.setStack(0, new ItemStack(Items.IRON_PICKAXE));
+			chest.setStack(1, new ItemStack(Items.BREAD, 2));
 			chest.markDirty();
 		}
-		placeSign(world, origin.add(3, 0, 0), "§eЖЕЛЕЗНАЯ ДОРОГА", "§fУКЛАДЫВАЙ РЕЛЬСЫ!", "+2 ТРУДОДНЯ", "ЗА ШТУКУ В СМЕНУ");
+		placeSign(world, origin.add(3, 0, 0), "§eЖЕЛЕЗНАЯ ДОРОГА", "§fПКМ ПО ПУТЯМ", "ТРИ УДАРА — ОПЛАТА", "ТОЛЬКО В СМЕНУ");
+	}
+
+	private static void buildYardDetails(ServerWorld world, BlockPos c) {
+		// Covered workbench and stores: open-front structures instead of sealed boxes.
+		for (int[] site : new int[][]{{-20, 13}, {15, 13}}) {
+			for (int x = 0; x <= 6; x++) for (int z = 0; z <= 5; z++) {
+				world.setBlockState(c.add(site[0] + x, -1, site[1] + z), Blocks.SPRUCE_PLANKS.getDefaultState(), 3);
+				world.setBlockState(c.add(site[0] + x, 4, site[1] + z), Blocks.SPRUCE_SLAB.getDefaultState(), 3);
+				if (z == 0) for (int y = 0; y < 4; y++) world.setBlockState(c.add(site[0] + x, y, site[1]), Blocks.SPRUCE_PLANKS.getDefaultState(), 3);
+			}
+			for (int x : new int[]{0, 6}) for (int z : new int[]{0, 5}) for (int y = 0; y < 4; y++)
+				world.setBlockState(c.add(site[0] + x, y, site[1] + z), Blocks.SPRUCE_LOG.getDefaultState(), 3);
+			world.setBlockState(c.add(site[0] + 1, 0, site[1] + 1), Blocks.BARREL.getDefaultState(), 3);
+			world.setBlockState(c.add(site[0] + 3, 0, site[1] + 1), Blocks.CRAFTING_TABLE.getDefaultState(), 3);
+			world.setBlockState(c.add(site[0] + 5, 0, site[1] + 1), Blocks.CAMPFIRE.getDefaultState(), 3);
+			world.setBlockState(c.add(site[0] + 3, 3, site[1] + 3), Blocks.LANTERN.getDefaultState(), 3);
+		}
+		// The barracks has a pitched timber roof and a chimney visible from the yard.
+		for (int x = -22; x <= -8; x++) for (int z = -22; z <= -12; z++) {
+			int rise = Math.max(0, 3 - Math.abs(z + 17) / 2);
+			world.setBlockState(c.add(x, 4 + rise, z), Blocks.SPRUCE_SLAB.getDefaultState(), 3);
+		}
+		for (int y = 4; y <= 8; y++) world.setBlockState(c.add(-12, y, -20), Blocks.COBBLESTONE.getDefaultState(), 3);
+		for (int x = -7; x <= 6; x++) for (int z = -9; z <= -7; z++)
+			world.setBlockState(c.add(x, -1, z), Blocks.GRAVEL.getDefaultState(), 3);
 	}
 
 	private static void placeBed(ServerWorld world, BlockPos footPos, Direction facing) {
