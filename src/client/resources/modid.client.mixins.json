@@ -3,7 +3,8 @@
 	"package": "com.gulagcraft.client.mixin",
 	"compatibilityLevel": "JAVA_21",
 	"client": [
-		"FogMixin"
+		"FogMixin",
+		"SkyColorMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

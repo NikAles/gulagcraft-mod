@@ -17,12 +17,19 @@ public class FogMixin {
 	@Shadow private static float blue;
 
 	@Inject(method = "render", at = @At("TAIL"))
-	private static void gulagcraft$gloomyFog(Camera camera, float tickDelta, ClientWorld world, int viewDistance, float skyDarkness, CallbackInfo ci) {
-		// Мрачный серый оттенок неба и тумана
-		float gray = (red * 0.299f + green * 0.587f + blue * 0.114f) * 0.65f;
+	private static void gulagcraft$gloomyBackground(Camera camera, float tickDelta, ClientWorld world, int viewDistance, float skyDarkness, CallbackInfo ci) {
+		float gray = (red * 0.299f + green * 0.587f + blue * 0.114f) * 0.45f;
 		red = gray;
 		green = gray;
-		blue = gray * 1.05f;
+		blue = gray * 1.04f;
 		RenderSystem.clearColor(red, green, blue, 0.0f);
+	}
+
+	@Inject(method = "applyFog", at = @At("TAIL"))
+	private static void gulagcraft$gloomyFog(Camera camera, BackgroundRenderer.FogType fogType, float viewDistance, boolean thickFog, float tickDelta, CallbackInfo ci) {
+		if (fogType == BackgroundRenderer.FogType.FOG_TERRAIN) {
+			RenderSystem.setShaderFogStart(6.0f);
+			RenderSystem.setShaderFogEnd(Math.min(viewDistance, 58.0f));
+		}
 	}
 }

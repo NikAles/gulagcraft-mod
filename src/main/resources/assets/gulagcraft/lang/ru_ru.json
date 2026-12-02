@@ -3,9 +3,13 @@
   "item.gulagcraft.balanda": "Баланда",
   "item.gulagcraft.chifir": "Чифир",
   "item.gulagcraft.gulag_pickaxe": "Кайло «Норма 200%»",
+  "item.gulagcraft.guard_baton": "Дубинка Надзирателя",
   "item.gulagcraft.vorkuta_ticket": "Путёвка в Воркуту",
   "item.gulagcraft.collectivization_decree": "Декрет о раскулачивании",
   "item.gulagcraft.leaflet": "Пропагандистская листовка",
-  "entity.gulagcraft.shtefanov": "Штефанов",
-  "item.gulagcraft.soviet_ice_cream": "Советское мороженое"
+  "item.gulagcraft.soviet_ice_cream": "Советское мороженое",
+  "item.gulagcraft.food_coupon": "Талон на питание",
+  "item.gulagcraft.shtefanov_spawn_egg": "Яйцо призыва Штефанова",
+  "block.gulagcraft.propaganda_speaker": "Громкоговоритель",
+  "entity.gulagcraft.shtefanov": "Штефанов"
 }
