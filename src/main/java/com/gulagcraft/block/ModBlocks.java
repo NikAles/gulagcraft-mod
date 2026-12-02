@@ -9,6 +9,12 @@ import net.minecraft.registry.Registry;
 import net.minecraft.util.Identifier;
 
 public class ModBlocks {
+	public static final Block SUPPLY_CRATE = Registry.register(Registries.BLOCK,
+			Identifier.of(GulagCraftMod.MOD_ID, "supply_crate"),
+			new Block(AbstractBlock.Settings.copy(Blocks.BARREL).strength(3.0f).nonOpaque()));
+	public static final Block MINE_SUPPORT = Registry.register(Registries.BLOCK,
+			Identifier.of(GulagCraftMod.MOD_ID, "mine_support"),
+			new Block(AbstractBlock.Settings.copy(Blocks.SPRUCE_PLANKS).strength(3.0f).nonOpaque()));
 	public static final Block RAIL_WORK = Registry.register(Registries.BLOCK,
 			Identifier.of(GulagCraftMod.MOD_ID, "rail_work"),
 			new RailWorkBlock(AbstractBlock.Settings.copy(Blocks.IRON_BLOCK).strength(4.0f).nonOpaque()));

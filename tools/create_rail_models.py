@@ -10,7 +10,7 @@ def cuboid(a, b, material):
 
 variants = {}
 for part in range(3):
-    for step in range(5):
+    for step in range(6):
         name = f'rail_work_{part}_{step}'
         variants[f'part={part},step={step}'] = {'model': 'gulagcraft:block/' + name}
         elements = []

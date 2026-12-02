@@ -62,6 +62,8 @@ import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Vec3d;
+import net.minecraft.util.hit.BlockHitResult;
+import net.minecraft.inventory.Inventory;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.util.Hand;
 import net.minecraft.world.Heightmap;
@@ -167,6 +169,8 @@ public class GulagCraftMod implements ModInitializer {
 				CampBuilder.buildStarterCamp(overworld, center);
 				state.campBuilt = true;
 				state.railUpgraded = true;
+				state.railSchema = 1;
+				state.nailSuppliesSeeded = true;
 				state.campCenter = center;
 				state.markDirty();
 				player.requestTeleport(center.getX() + 0.5, center.getY() + 1.0, center.getZ() + 4.0);
@@ -212,14 +216,17 @@ public class GulagCraftMod implements ModInitializer {
 					camp.coalRegrowth.put(pos.toImmutable(), sw.getTime() + 300);
 					camp.markDirty();
 					if (GulagSchedule.getPhase(sw.getTimeOfDay()).workShift && !player.isCreative() && !player.isSpectator()) {
+						camp.mineStrain = Math.min(6, camp.mineStrain + 1);
+						camp.markDirty();
 						IDLE_TICKS.put(player.getUuid(), 0);
 						stopGuardPursuit(sw, player);
 						giveLaborDays(player, 1);
 						player.sendMessage(Text.literal("§a+1 Трудодень §7(добыча угля)"), true);
-						if (sw.random.nextInt(16) == 0) {
+						if (camp.mineStrain >= 6) {
+							player.addStatusEffect(new StatusEffectInstance(StatusEffects.MINING_FATIGUE, 160, 0));
 							player.addStatusEffect(new StatusEffectInstance(StatusEffects.BLINDNESS, 50, 0));
 							sw.playSound(null, pos, SoundEvents.BLOCK_GRAVEL_BREAK, SoundCategory.BLOCKS, 0.8f, 0.6f);
-							player.sendMessage(Text.literal("§8В забое поднялась угольная пыль!"), true);
+							player.sendMessage(Text.literal("§8Крепь ослабла! Укрепи стойку у забоя путевым молотком."), true);
 						}
 					}
 				}
@@ -228,6 +235,30 @@ public class GulagCraftMod implements ModInitializer {
 
 		// Укладка рельсов на стройке железной дороги: сброс простоя +2 Трудодня
 		UseBlockCallback.EVENT.register((player, world, hand, hitResult) -> {
+			if (hand == Hand.MAIN_HAND && world.getBlockState(hitResult.getBlockPos()).isOf(ModBlocks.MINE_SUPPORT)) {
+				if (world.isClient) return ActionResult.SUCCESS;
+				if (player instanceof ServerPlayerEntity sp && world instanceof ServerWorld sw) {
+					GulagCampState camp = GulagCampState.getServerState(sw);
+					if (camp.campBuilt && hitResult.getBlockPos().equals(camp.campCenter.add(-12, 0, 3))) {
+						if (!sp.getMainHandStack().isOf(ModItems.TRACK_HAMMER)) sp.sendMessage(Text.literal("§eДля укрепления стойки нужен путевой молоток."), true);
+						else if (camp.mineStrain < 4) sp.sendMessage(Text.literal("§7Крепь пока держится."), true);
+						else {
+							camp.mineStrain = 0; camp.markDirty();
+							sp.removeStatusEffect(StatusEffects.MINING_FATIGUE);
+							sp.swingHand(Hand.MAIN_HAND, true);
+							giveLaborDays(sp, 2);
+							sw.playSound(null, hitResult.getBlockPos(), SoundEvents.BLOCK_WOOD_HIT, SoundCategory.BLOCKS, 0.9f, 0.8f);
+							sp.sendMessage(Text.literal("§aКрепь укреплена: +2 трудодня."), true);
+						}
+					}
+				}
+				return ActionResult.SUCCESS;
+			}
+			if (hand == Hand.MAIN_HAND && world.getBlockState(hitResult.getBlockPos()).isOf(ModBlocks.SUPPLY_CRATE)) {
+				if (world.isClient) return ActionResult.SUCCESS;
+				if (player instanceof ServerPlayerEntity sp && world instanceof ServerWorld sw) takeSupply(sp, sw, hitResult);
+				return ActionResult.SUCCESS;
+			}
 			if (hand == Hand.MAIN_HAND && player instanceof ServerPlayerEntity sp && world.getRegistryKey() == World.OVERWORLD) {
 				GulagCampState camp = GulagCampState.getServerState(sp.getServer().getOverworld());
 				if (camp.campBuilt && hitResult.getBlockPos().equals(camp.campCenter.add(-11, 0, 6))
@@ -268,18 +299,20 @@ public class GulagCraftMod implements ModInitializer {
 			}
 			ItemStack tool = sp.getMainHandStack();
 			boolean rightTool = switch (step) {
-				case 0 -> tool.isOf(Items.SPRUCE_PLANKS);
-				case 1 -> tool.isOf(Items.RAIL);
-				case 2 -> tool.isOf(ModItems.TRACK_HAMMER) || tool.getItem() instanceof PickaxeItem;
-				case 3 -> tool.isOf(ModItems.TRACK_WRENCH);
+				case 0 -> tool.isOf(ModItems.CARRY_SLEEPER);
+				case 1 -> tool.isOf(ModItems.CARRY_RAIL);
+				case 2 -> tool.isOf(ModItems.CARRY_NAILS);
+				case 3 -> tool.isOf(ModItems.TRACK_HAMMER) || tool.getItem() instanceof PickaxeItem;
+				case 4 -> tool.isOf(ModItems.TRACK_WRENCH);
 				default -> false;
 			};
 			if (!rightTool) {
 				String hint = switch (step) {
-					case 0 -> "§eВозьми еловые доски из ящика и уложи шпалы.";
-					case 1 -> "§eПринеси рельсы из ящика и уложи их на шпалы.";
-					case 2 -> "§eЗабей крепления путевым молотком или киркой.";
-					case 3 -> "§eЗатяни болты путевым ключом.";
+					case 0 -> "§eВозьми шпалу из нижней части ящика.";
+					case 1 -> "§eПринеси рельс из средней части ящика.";
+					case 2 -> "§eПринеси крепления из верхней части ящика.";
+					case 3 -> "§eЗабей крепления путевым молотком или киркой.";
+					case 4 -> "§eЗатяни болты путевым ключом.";
 					default -> "§7Участок уже готов.";
 				};
 				sp.sendMessage(Text.literal(hint), true);
@@ -288,7 +321,7 @@ public class GulagCraftMod implements ModInitializer {
 			long now = world.getTime();
 			if (now - RAIL_LAST_HIT.getOrDefault(sp.getUuid(), -100L) < 12) return ActionResult.SUCCESS;
 			RAIL_LAST_HIT.put(sp.getUuid(), now);
-			if (step < 2) tool.decrement(1);
+			if (step < 3) tool.decrement(1);
 			int next = step + 1;
 			BlockPos start = camp.campCenter.add(7, 0, relative.getZ());
 			for (int part = 0; part < 3; part++) {
@@ -297,11 +330,11 @@ public class GulagCraftMod implements ModInitializer {
 				if (pieceState.isOf(ModBlocks.RAIL_WORK)) world.setBlockState(piece, pieceState.with(RailWorkBlock.STEP, next), 3);
 			}
 			sp.swingHand(Hand.MAIN_HAND, true);
-			world.playSound(null, pos, step == 0 ? SoundEvents.BLOCK_WOOD_PLACE : SoundEvents.BLOCK_ANVIL_LAND, SoundCategory.BLOCKS, 0.45f, step == 3 ? 1.6f : 1.1f);
+			world.playSound(null, pos, step == 0 ? SoundEvents.BLOCK_WOOD_PLACE : SoundEvents.BLOCK_ANVIL_LAND, SoundCategory.BLOCKS, 0.45f, step == 4 ? 1.6f : 1.1f);
 			((ServerWorld) world).spawnParticles(ParticleTypes.CRIT, pos.getX() + 0.5, pos.getY() + 0.4, pos.getZ() + 0.5, 5, 0.3, 0.1, 0.3, 0.04);
 			IDLE_TICKS.put(sp.getUuid(), 0);
 			stopGuardPursuit((ServerWorld) world, sp);
-			if (step == 3) {
+			if (step == 4) {
 				camp.railFront++;
 				camp.markDirty();
 				boolean urgent = now < urgentRailWorkUntil;
@@ -315,7 +348,13 @@ public class GulagCraftMod implements ModInitializer {
 					}
 				}
 			} else {
-				sp.sendMessage(Text.literal(step == 0 ? "§7Шпалы на месте. Принеси рельсы." : step == 1 ? "§7Рельсы уложены. Забей крепления молотком." : "§7Крепления забиты. Затяни болты ключом."), true);
+				String nextTask = switch (step) {
+					case 0 -> "§7Шпала на месте. Принеси рельс.";
+					case 1 -> "§7Рельс уложен. Принеси гвозди.";
+					case 2 -> "§7Крепления на месте. Забей их молотком.";
+					default -> "§7Крепления забиты. Затяни болты ключом.";
+				};
+				sp.sendMessage(Text.literal(nextTask), true);
 			}
 			return ActionResult.SUCCESS;
 		});
@@ -367,6 +406,8 @@ public class GulagCraftMod implements ModInitializer {
 
 			// Контроль Надзирателей за работой / ночным режимом + усталость с кайлом
 			for (ServerPlayerEntity player : players) {
+				if (overworld.getTime() % 20 == 0 && carryingMaterial(player))
+					player.addStatusEffect(new StatusEffectInstance(StatusEffects.SLOWNESS, 30, 0, true, false, true));
 				BlockPos workBase = campState.outpostZ == 0 ? campState.campCenter : campState.campCenter.add(15, 0, campState.outpostZ);
 				boolean insideCamp = player.getWorld() == overworld && campState.campBuilt &&
 						(player.getBlockPos().isWithinDistance(campState.campCenter, 30) || player.getBlockPos().isWithinDistance(workBase, 30));
@@ -544,6 +585,46 @@ public class GulagCraftMod implements ModInitializer {
 		for (WardenGuardEntity guard : world.getEntitiesByClass(WardenGuardEntity.class, player.getBoundingBox().expand(40), g -> g.getTarget() == player)) {
 			guard.setTarget(null);
 		}
+	}
+
+	private static boolean isCarriedMaterial(ItemStack stack) {
+		return stack.isOf(ModItems.CARRY_SLEEPER) || stack.isOf(ModItems.CARRY_RAIL) || stack.isOf(ModItems.CARRY_NAILS);
+	}
+
+	private static boolean carryingMaterial(ServerPlayerEntity player) {
+		if (isCarriedMaterial(player.getOffHandStack())) return true;
+		for (ItemStack stack : player.getInventory().main) if (isCarriedMaterial(stack)) return true;
+		return false;
+	}
+
+	private static void takeSupply(ServerPlayerEntity player, ServerWorld world, BlockHitResult hit) {
+		GulagCampState camp = GulagCampState.getServerState(player.getServer().getOverworld());
+		BlockPos pos = hit.getBlockPos();
+		BlockPos original = camp.campCenter.add(5, 0, 2);
+		BlockPos forward = camp.campCenter.add(13, 0, camp.outpostZ - 2);
+		if (!camp.campBuilt || (!pos.equals(original) && (camp.outpostZ == 0 || !pos.equals(forward)))) return;
+		if (!player.getMainHandStack().isEmpty() || carryingMaterial(player)) {
+			player.sendMessage(Text.literal("§eОсвободи руку и отнеси предыдущую деталь: переносить можно по одной."), true);
+			return;
+		}
+		if (!(world.getBlockEntity(pos.east()) instanceof Inventory chest)) {
+			player.sendMessage(Text.literal("§cРядом нет ящика с запасами."), true); return;
+		}
+		double height = hit.getPos().y - pos.getY();
+		Item stock = height < 0.34 ? Items.SPRUCE_PLANKS : height < 0.67 ? Items.RAIL : Items.IRON_NUGGET;
+		Item carried = height < 0.34 ? ModItems.CARRY_SLEEPER : height < 0.67 ? ModItems.CARRY_RAIL : ModItems.CARRY_NAILS;
+		for (int i = 0; i < chest.size(); i++) {
+			ItemStack stack = chest.getStack(i);
+			if (stack.isOf(stock)) {
+				stack.decrement(1);
+				chest.markDirty();
+				player.setStackInHand(Hand.MAIN_HAND, new ItemStack(carried));
+				player.sendMessage(Text.literal("§eВзято: " + new ItemStack(carried).getName().getString() + ". Неси к концу пути."), true);
+				world.playSound(null, pos, SoundEvents.BLOCK_BARREL_OPEN, SoundCategory.BLOCKS, 0.7f, 1.0f);
+				return;
+			}
+		}
+		player.sendMessage(Text.literal("§cМатериал закончился. Запасы в соседнем сундуке пополняются каждый день."), true);
 	}
 
 	private static void upgradeOldWorksite(ServerWorld world, GulagCampState camp) {

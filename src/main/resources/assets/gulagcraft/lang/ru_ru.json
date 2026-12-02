@@ -42,5 +42,10 @@
   "subtitles.gulagcraft.distant_war": "Выстрелы вдалеке",
   "subtitles.gulagcraft.factory_workers": "Шум завода и голоса вдалеке",
   "item.gulagcraft.track_hammer": "Путевой молоток",
-  "item.gulagcraft.track_wrench": "Путевой ключ"
+  "item.gulagcraft.track_wrench": "Путевой ключ",
+  "item.gulagcraft.carry_sleeper": "Шпала",
+  "item.gulagcraft.carry_rail": "Рельс",
+  "item.gulagcraft.carry_nails": "Ящик креплений",
+  "block.gulagcraft.supply_crate": "Ящик снабжения",
+  "block.gulagcraft.mine_support": "Шахтная крепь"
 }

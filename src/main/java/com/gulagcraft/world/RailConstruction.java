@@ -31,12 +31,40 @@ public final class RailConstruction {
 			for (int z = 2; z < 18; z++) for (int part = 0; part < 3; part++) {
 				BlockPos p = c.add(7 + part, 0, z);
 				BlockState state = world.getBlockState(p);
-				if (state.isOf(ModBlocks.RAIL_WORK)) world.setBlockState(p, state.with(RailWorkBlock.STEP, 4), 3);
+				if (state.isOf(ModBlocks.RAIL_WORK)) world.setBlockState(p, state.with(RailWorkBlock.STEP, 5), 3);
 			}
 			camp.constructionReady = true;
 			camp.markDirty();
 		}
+		if (camp.railSchema < 1) {
+			BlockPos section = c.add(7, 0, camp.railFront);
+			for (int part = 0; part < 3; part++) {
+				BlockPos p = section.add(part, 0, 0);
+				if (!loaded(world, p)) return;
+				BlockState state = world.getBlockState(p);
+				if (state.isOf(ModBlocks.RAIL_WORK)) {
+					int old = state.get(RailWorkBlock.STEP);
+					int converted = old == 2 || old == 3 ? old + 1 : old == 4 ? 5 : old;
+					world.setBlockState(p, state.with(RailWorkBlock.STEP, converted), 3);
+				}
+			}
+			camp.railSchema = 1;
+			camp.markDirty();
+		}
+		BlockPos originStore = c.add(6, 0, 2);
+		if (!camp.nailSuppliesSeeded && loaded(world, originStore) && world.getBlockEntity(originStore) instanceof ChestBlockEntity chest) {
+			refill(chest, Items.IRON_NUGGET);
+			chest.markDirty();
+			camp.nailSuppliesSeeded = true;
+			camp.markDirty();
+		}
+		ensureCrate(world, c.add(5, 0, 2));
+		if (camp.outpostZ > 0) ensureCrate(world, c.add(13, 0, camp.outpostZ - 2));
 		BlockPos coalBarrel = c.add(-11, 0, 6);
+		BlockPos support = c.add(-12, 0, 3);
+		if (loaded(world, support) && world.getBlockState(support).isAir()
+				&& world.getOtherEntities(null, new Box(support), e -> e.isAlive()).isEmpty())
+			world.setBlockState(support, ModBlocks.MINE_SUPPORT.getDefaultState(), 3);
 		if (loaded(world, coalBarrel) && world.getBlockState(coalBarrel).isAir()
 				&& world.getOtherEntities(null, new Box(coalBarrel), e -> e.isAlive()).isEmpty())
 			world.setBlockState(coalBarrel, Blocks.BARREL.getDefaultState(), 3);
@@ -48,11 +76,19 @@ public final class RailConstruction {
 			if (loaded(world, store) && world.getBlockEntity(store) instanceof ChestBlockEntity chest) {
 				refill(chest, Items.SPRUCE_PLANKS);
 				refill(chest, Items.RAIL);
+				refill(chest, Items.IRON_NUGGET);
 				chest.markDirty();
 				camp.lastSupplyDay = day;
 				camp.markDirty();
 			}
 		}
+	}
+
+	private static void ensureCrate(ServerWorld world, BlockPos pos) {
+		if (!loaded(world, pos) || !(world.getBlockEntity(pos.east()) instanceof ChestBlockEntity)) return;
+		BlockState state = world.getBlockState(pos);
+		if ((state.isAir() || state.isOf(Blocks.SNOW)) && world.getOtherEntities(null, new Box(pos), e -> e.isAlive()).isEmpty())
+			world.setBlockState(pos, ModBlocks.SUPPLY_CRATE.getDefaultState(), 3);
 	}
 
 	private static boolean loaded(ServerWorld world, BlockPos p) {
@@ -77,7 +113,8 @@ public final class RailConstruction {
 			if (!canSupport(world, p.down())) {
 				warn(world, start, "§eПодготовь основание под следующий участок пути."); return;
 			}
-			if (!world.getOtherEntities(null, new Box(p), e -> e.isAlive()).isEmpty()) return;
+			// The marker is a low, non-suffocating shape. Workers or dropped items
+			// standing on the next section must not block construction indefinitely.
 		}
 		for (int i = 0; i < 3; i++) {
 			BlockPos p = start.add(i, 0, 0);
@@ -143,6 +180,7 @@ public final class RailConstruction {
 			chest.setStack(2, new ItemStack(ModItems.TRACK_HAMMER));
 			chest.setStack(3, new ItemStack(ModItems.TRACK_WRENCH));
 			chest.setStack(4, new ItemStack(ModItems.BALANDA, 3));
+			chest.setStack(5, new ItemStack(Items.IRON_NUGGET, 24));
 			chest.markDirty();
 		}
 		world.setBlockState(corner.add(4, 0, 2), Blocks.CAMPFIRE.getDefaultState(), 3);

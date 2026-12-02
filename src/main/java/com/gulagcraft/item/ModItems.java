@@ -18,6 +18,9 @@ import net.minecraft.registry.Registry;
 import net.minecraft.util.Identifier;
 
 public class ModItems {
+	public static final Item CARRY_SLEEPER = register("carry_sleeper", new Item(new Item.Settings().maxCount(1)));
+	public static final Item CARRY_RAIL = register("carry_rail", new Item(new Item.Settings().maxCount(1)));
+	public static final Item CARRY_NAILS = register("carry_nails", new Item(new Item.Settings().maxCount(1)));
 	public static final Item TRACK_HAMMER = register("track_hammer", new Item(new Item.Settings().maxCount(1)));
 	public static final Item TRACK_WRENCH = register("track_wrench", new Item(new Item.Settings().maxCount(1)));
 	public static final FoodComponent BALANDA_FOOD = new FoodComponent.Builder()

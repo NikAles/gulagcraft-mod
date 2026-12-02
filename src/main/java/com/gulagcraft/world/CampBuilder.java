@@ -109,6 +109,7 @@ public class CampBuilder {
 
 		// 5. Рабочая зона 1: Угольный забой (запад)
 		buildCoalMine(world, new BlockPos(cx - 21, cy, cz - 3));
+		world.setBlockState(center.add(-12, 0, 3), ModBlocks.MINE_SUPPORT.getDefaultState(), 3);
 		world.setBlockState(center.add(-11, 0, 6), Blocks.BARREL.getDefaultState(), 3);
 		placeSign(world, center.add(-11, 1, 6), "§8ПРИЁМ УГЛЯ", "8 УГЛЯ В РУКЕ", "ПКМ ПО БОЧКЕ", "+5 ТРУДОДНЕЙ");
 
@@ -274,11 +275,12 @@ public class CampBuilder {
 				world.setBlockState(origin.add(1, -1, dz), Blocks.DARK_OAK_PLANKS.getDefaultState(), 3);
 			}
 			for (int part = 0; part < 3; part++) {
-				world.setBlockState(origin.add(part, 0, dz), ModBlocks.RAIL_WORK.getDefaultState().with(RailWorkBlock.PART, part).with(RailWorkBlock.STEP, 4), 3);
+				world.setBlockState(origin.add(part, 0, dz), ModBlocks.RAIL_WORK.getDefaultState().with(RailWorkBlock.PART, part).with(RailWorkBlock.STEP, 5), 3);
 			}
 		}
 		BlockPos railChest = origin.add(-1, 0, 0);
 		world.setBlockState(railChest, Blocks.CHEST.getDefaultState(), 3);
+		world.setBlockState(origin.add(-2, 0, 0), ModBlocks.SUPPLY_CRATE.getDefaultState(), 3);
 		if (world.getBlockEntity(railChest) instanceof ChestBlockEntity chest) {
 			chest.setStack(0, new ItemStack(Items.IRON_PICKAXE));
 			chest.setStack(1, new ItemStack(ModItems.TRACK_HAMMER));
@@ -286,9 +288,10 @@ public class CampBuilder {
 			chest.setStack(3, new ItemStack(ModItems.TRACK_WRENCH));
 			chest.setStack(4, new ItemStack(Items.SPRUCE_PLANKS, 32));
 			chest.setStack(5, new ItemStack(Items.RAIL, 32));
+			chest.setStack(6, new ItemStack(Items.IRON_NUGGET, 32));
 			chest.markDirty();
 		}
-		placeSign(world, origin.add(3, 0, 0), "§eЖЕЛЕЗНАЯ ДОРОГА", "ДОСКИ → РЕЛЬСЫ", "МОЛОТОК → КЛЮЧ", "РАБОТА ВПЕРЕДИ ПУТИ");
+		placeSign(world, origin.add(3, 0, 0), "§eЖЕЛЕЗНАЯ ДОРОГА", "ЯЩИК: НИЗ/ЦЕНТР/ВЕРХ", "ШПАЛА / РЕЛЬС / ГВОЗДИ", "РАБОТА ВПЕРЕДИ ПУТИ");
 	}
 
 	private static void buildYardDetails(ServerWorld world, BlockPos c) {

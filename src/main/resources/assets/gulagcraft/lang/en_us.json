@@ -42,5 +42,10 @@
   "subtitles.gulagcraft.distant_war": "Выстрелы вдалеке",
   "subtitles.gulagcraft.factory_workers": "Шум завода и голоса вдалеке",
   "item.gulagcraft.track_hammer": "Track hammer",
-  "item.gulagcraft.track_wrench": "Track wrench"
+  "item.gulagcraft.track_wrench": "Track wrench",
+  "item.gulagcraft.carry_sleeper": "Sleeper",
+  "item.gulagcraft.carry_rail": "Rail",
+  "item.gulagcraft.carry_nails": "Fasteners",
+  "block.gulagcraft.supply_crate": "Supply rack",
+  "block.gulagcraft.mine_support": "Mine support"
 }

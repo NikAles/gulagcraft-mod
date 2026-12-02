@@ -56,16 +56,16 @@ final class CampWorkActions {
 		BlockState middle = world.getBlockState(start.add(1, 0, 0));
 		if (!middle.isOf(ModBlocks.RAIL_WORK)) return false;
 		int step = middle.get(RailWorkBlock.STEP);
-		if (step >= 4) return false;
+		if (step >= 5) return false;
 		for (int part = 0; part < 3; part++) {
 			BlockState state = world.getBlockState(start.add(part, 0, 0));
 			if (!state.isOf(ModBlocks.RAIL_WORK) || state.get(RailWorkBlock.STEP) != step) return false;
 		}
 		BlockPos store = camp.outpostZ == 0 ? camp.campCenter.add(6, 0, 2) : camp.campCenter.add(14, 0, camp.outpostZ - 2);
 		if (!(world.getBlockEntity(store) instanceof Inventory supplies)) return false;
-		Item material = step == 0 ? Items.SPRUCE_PLANKS : step == 1 ? Items.RAIL : null;
+		Item material = step == 0 ? Items.SPRUCE_PLANKS : step == 1 ? Items.RAIL : step == 2 ? Items.IRON_NUGGET : null;
 		if (material != null && !takeOne(supplies, material)) return false;
-		Item shown = step == 0 ? Items.SPRUCE_PLANKS : step == 1 ? Items.RAIL : step == 2 ? ModItems.TRACK_HAMMER : ModItems.TRACK_WRENCH;
+		Item shown = step == 0 ? ModItems.CARRY_SLEEPER : step == 1 ? ModItems.CARRY_RAIL : step == 2 ? ModItems.CARRY_NAILS : step == 3 ? ModItems.TRACK_HAMMER : ModItems.TRACK_WRENCH;
 		worker.equipStack(EquipmentSlot.MAINHAND, new ItemStack(shown));
 		worker.getLookControl().lookAt(start.getX() + 1.5, start.getY() + 0.3, start.getZ() + 0.5);
 		worker.swingHand(Hand.MAIN_HAND);
@@ -73,7 +73,7 @@ final class CampWorkActions {
 			BlockPos p = start.add(part, 0, 0);
 			world.setBlockState(p, world.getBlockState(p).with(RailWorkBlock.STEP, step + 1), 3);
 		}
-		if (step == 3) camp.railFront++;
+		if (step == 4) camp.railFront++;
 		camp.lastRailNpcTick = world.getTime();
 		camp.markDirty();
 		world.playSound(null, start, step == 0 ? SoundEvents.BLOCK_WOOD_PLACE : SoundEvents.BLOCK_ANVIL_LAND, SoundCategory.BLOCKS, 0.45f, 1.0f);
