@@ -83,6 +83,7 @@ public class GulagCraftMod implements ModInitializer {
 
 	private static final Map<UUID, Integer> IDLE_TICKS = new HashMap<>();
 	private static final Map<UUID, Long> RAIL_LAST_HIT = new HashMap<>();
+	private static long urgentRailWorkUntil = 0;
 
 	private static int leafletTickCounter = 0;
 	private static int standTickCounter = 60;
@@ -255,8 +256,16 @@ public class GulagCraftMod implements ModInitializer {
 			IDLE_TICKS.put(sp.getUuid(), 0);
 			stopGuardPursuit((ServerWorld) world, sp);
 			if (step == 2) {
-				giveLaborDays(sp, 2);
-				sp.sendMessage(Text.literal("§a+2 трудодня §7— участок закреплён"), true);
+				boolean urgent = now < urgentRailWorkUntil;
+				giveLaborDays(sp, urgent ? 3 : 2);
+				sp.sendMessage(Text.literal(urgent ? "§a+3 трудодня §7— срочный участок закреплён" : "§a+2 трудодня §7— участок закреплён"), true);
+				if (!urgent && world.random.nextInt(6) == 0) {
+					urgentRailWorkUntil = now + 600;
+					for (ServerPlayerEntity nearby : sp.getServer().getPlayerManager().getPlayerList()) {
+						if (nearby.getWorld() == world && nearby.getBlockPos().isWithinDistance(camp.campCenter, 35))
+							nearby.sendMessage(Text.literal("§c[БРИГАДИР] §fСрочный приказ! 30 секунд чиним путь: за каждый участок +3 трудодня."), false);
+					}
+				}
 			} else {
 				sp.sendMessage(Text.literal(step == 0 ? "§7Шпала на месте. Забей крепления молотком." : "§7Крепления забиты. Затяни болты ключом."), true);
 			}
