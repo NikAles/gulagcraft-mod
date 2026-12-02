@@ -115,7 +115,7 @@ public class CampBuilder {
 			world.spawnEntity(shtefanov);
 		}
 
-		double[][] workerSpawns = {{-14, -8}, {-16, 2}, {10, 4}, {14, 10}};
+		double[][] workerSpawns = {{-14, -8}, {-12, 6}, {10, 4}, {14, 10}};
 		for (double[] ws : workerSpawns) {
 			PrisonerEntity p = ModEntities.PRISONER.create(world);
 			if (p != null) {
