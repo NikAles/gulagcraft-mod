@@ -1,1 +1,31 @@
-{"variants":{"":{"model":"gulagcraft:block/rail_work"}}}
+{
+  "variants": {
+    "part=0,step=0": {
+      "model": "gulagcraft:block/rail_work_0_0"
+    },
+    "part=0,step=1": {
+      "model": "gulagcraft:block/rail_work_0_1"
+    },
+    "part=0,step=2": {
+      "model": "gulagcraft:block/rail_work_0_2"
+    },
+    "part=1,step=0": {
+      "model": "gulagcraft:block/rail_work_1_0"
+    },
+    "part=1,step=1": {
+      "model": "gulagcraft:block/rail_work_1_1"
+    },
+    "part=1,step=2": {
+      "model": "gulagcraft:block/rail_work_1_2"
+    },
+    "part=2,step=0": {
+      "model": "gulagcraft:block/rail_work_2_0"
+    },
+    "part=2,step=1": {
+      "model": "gulagcraft:block/rail_work_2_1"
+    },
+    "part=2,step=2": {
+      "model": "gulagcraft:block/rail_work_2_2"
+    }
+  }
+}

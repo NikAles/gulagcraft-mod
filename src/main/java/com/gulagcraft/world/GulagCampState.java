@@ -13,12 +13,15 @@ import java.util.UUID;
 
 public class GulagCampState extends PersistentState {
 	public boolean campBuilt = false;
+	public boolean railUpgraded = false;
 	public BlockPos campCenter = BlockPos.ORIGIN;
 	public final Map<UUID, Integer> questStages = new HashMap<>();
+	public final Map<BlockPos, Long> coalRegrowth = new HashMap<>();
 
 	public static GulagCampState createFromNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registryLookup) {
 		GulagCampState state = new GulagCampState();
 		state.campBuilt = nbt.getBoolean("CampBuilt");
+		state.railUpgraded = nbt.getBoolean("RailUpgraded");
 		state.campCenter = new BlockPos(nbt.getInt("CampX"), nbt.getInt("CampY"), nbt.getInt("CampZ"));
 		NbtCompound q = nbt.getCompound("Quests");
 		for (String key : q.getKeys()) {
@@ -26,12 +29,18 @@ public class GulagCampState extends PersistentState {
 				state.questStages.put(UUID.fromString(key), q.getInt(key));
 			} catch (IllegalArgumentException ignored) {}
 		}
+		NbtCompound coal = nbt.getCompound("CoalRegrowth");
+		for (String key : coal.getKeys()) {
+			try { state.coalRegrowth.put(BlockPos.fromLong(Long.parseLong(key)), coal.getLong(key)); }
+			catch (NumberFormatException ignored) { }
+		}
 		return state;
 	}
 
 	@Override
 	public NbtCompound writeNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registryLookup) {
 		nbt.putBoolean("CampBuilt", campBuilt);
+		nbt.putBoolean("RailUpgraded", railUpgraded);
 		nbt.putInt("CampX", campCenter.getX());
 		nbt.putInt("CampY", campCenter.getY());
 		nbt.putInt("CampZ", campCenter.getZ());
@@ -40,6 +49,9 @@ public class GulagCampState extends PersistentState {
 			q.putInt(e.getKey().toString(), e.getValue());
 		}
 		nbt.put("Quests", q);
+		NbtCompound coal = new NbtCompound();
+		for (Map.Entry<BlockPos, Long> e : coalRegrowth.entrySet()) coal.putLong(Long.toString(e.getKey().asLong()), e.getValue());
+		nbt.put("CoalRegrowth", coal);
 		return nbt;
 	}
 

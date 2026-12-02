@@ -2,6 +2,7 @@ package com.gulagcraft;
 
 import com.gulagcraft.block.ModBlockEntities;
 import com.gulagcraft.block.ModBlocks;
+import com.gulagcraft.block.RailWorkBlock;
 import com.gulagcraft.entity.BomberEntity;
 import com.gulagcraft.entity.CosmicHandEntity;
 import com.gulagcraft.entity.MilitaryVehicleEntity;
@@ -36,6 +37,7 @@ import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.block.entity.SignBlockEntity;
+import net.minecraft.block.entity.ChestBlockEntity;
 import net.minecraft.block.entity.SignText;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.ItemEntity;
@@ -45,6 +47,7 @@ import net.minecraft.entity.passive.SnowGolemEntity;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemGroup;
 import net.minecraft.item.ItemStack;
+import net.minecraft.item.PickaxeItem;
 import net.minecraft.item.Items;
 import net.minecraft.registry.Registries;
 import net.minecraft.registry.Registry;
@@ -79,8 +82,6 @@ public class GulagCraftMod implements ModInitializer {
 	public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
 
 	private static final Map<UUID, Integer> IDLE_TICKS = new HashMap<>();
-	private static final Map<BlockPos, Integer> COAL_REGEN_TIMERS = new HashMap<>();
-	private static final Map<UUID, Integer> RAIL_WORK = new HashMap<>();
 	private static final Map<UUID, Long> RAIL_LAST_HIT = new HashMap<>();
 
 	private static int leafletTickCounter = 0;
@@ -100,6 +101,8 @@ public class GulagCraftMod implements ModInitializer {
 					.entries((context, entries) -> {
 						entries.add(ModItems.LABOR_DAY);
 						entries.add(ModItems.GULAG_PICKAXE);
+						entries.add(ModItems.TRACK_HAMMER);
+						entries.add(ModItems.TRACK_WRENCH);
 						entries.add(ModItems.GUARD_BATON);
 						entries.add(ModItems.HANDCUFFS);
 						entries.add(ModItems.USHANKA_HAT);
@@ -161,6 +164,7 @@ public class GulagCraftMod implements ModInitializer {
 				BlockPos center = new BlockPos(spawn.getX(), Math.max(64, surfaceY), spawn.getZ());
 				CampBuilder.buildStarterCamp(overworld, center);
 				state.campBuilt = true;
+				state.railUpgraded = true;
 				state.campCenter = center;
 				state.markDirty();
 				player.requestTeleport(center.getX() + 0.5, center.getY() + 1.0, center.getZ() + 4.0);
@@ -203,7 +207,8 @@ public class GulagCraftMod implements ModInitializer {
 				boolean mine = camp.campBuilt && relative.getX() >= -21 && relative.getX() <= -13
 						&& relative.getZ() >= -3 && relative.getZ() <= 5 && relative.getY() >= 0 && relative.getY() <= 4;
 				if (mine && state.isOf(Blocks.COAL_ORE)) {
-					COAL_REGEN_TIMERS.put(pos.toImmutable(), 300); // восстановится через 15 сек
+					camp.coalRegrowth.put(pos.toImmutable(), sw.getTime() + 300);
+					camp.markDirty();
 					if (GulagSchedule.getPhase(sw.getTimeOfDay()).workShift && !player.isCreative() && !player.isSpectator()) {
 						IDLE_TICKS.put(player.getUuid(), 0);
 						stopGuardPursuit(sw, player);
@@ -222,27 +227,38 @@ public class GulagCraftMod implements ModInitializer {
 			GulagCampState camp = GulagCampState.getServerState(sp.getServer().getOverworld());
 			BlockPos pos = hitResult.getBlockPos();
 			BlockPos relative = pos.subtract(camp.campCenter);
-			if (!camp.campBuilt || relative.getX() != 8 || relative.getY() != 0 || relative.getZ() < 2 || relative.getZ() > 17) return ActionResult.PASS;
+			if (!camp.campBuilt || relative.getX() < 7 || relative.getX() > 9 || relative.getY() != 0 || relative.getZ() < 2 || relative.getZ() > 17) return ActionResult.PASS;
 			if (!GulagSchedule.getPhase(world.getTimeOfDay()).workShift) {
 				sp.sendMessage(Text.literal("§7Работы на пути начнутся в смену."), true);
+				return ActionResult.SUCCESS;
+			}
+			int step = world.getBlockState(pos).get(RailWorkBlock.STEP);
+			ItemStack tool = sp.getMainHandStack();
+			boolean rightTool = step == 0 ? tool.isEmpty() : step == 1 ? tool.isOf(ModItems.TRACK_HAMMER) || tool.getItem() instanceof PickaxeItem : tool.isOf(ModItems.TRACK_WRENCH);
+			if (!rightTool) {
+				sp.sendMessage(Text.literal(step == 0 ? "§eУложи шпалу: нажми пустой рукой." : step == 1 ? "§eЗабей крепления путевым молотком или киркой." : "§eЗатяни болты путевым ключом. Инструменты лежат в сундуке."), true);
 				return ActionResult.SUCCESS;
 			}
 			long now = world.getTime();
 			if (now - RAIL_LAST_HIT.getOrDefault(sp.getUuid(), -100L) < 12) return ActionResult.SUCCESS;
 			RAIL_LAST_HIT.put(sp.getUuid(), now);
-			int progress = RAIL_WORK.getOrDefault(sp.getUuid(), 0) + 1;
+			int next = (step + 1) % 3;
+			BlockPos start = camp.campCenter.add(7, 0, relative.getZ());
+			for (int part = 0; part < 3; part++) {
+				BlockPos piece = start.add(part, 0, 0);
+				BlockState pieceState = world.getBlockState(piece);
+				if (pieceState.isOf(ModBlocks.RAIL_WORK)) world.setBlockState(piece, pieceState.with(RailWorkBlock.STEP, next), 3);
+			}
 			sp.swingHand(Hand.MAIN_HAND, true);
-			world.playSound(null, pos, SoundEvents.BLOCK_ANVIL_LAND, SoundCategory.BLOCKS, 0.45f, 1.3f);
+			world.playSound(null, pos, step == 0 ? SoundEvents.BLOCK_WOOD_PLACE : SoundEvents.BLOCK_ANVIL_LAND, SoundCategory.BLOCKS, 0.45f, step == 2 ? 1.6f : 1.1f);
 			((ServerWorld) world).spawnParticles(ParticleTypes.CRIT, pos.getX() + 0.5, pos.getY() + 0.4, pos.getZ() + 0.5, 5, 0.3, 0.1, 0.3, 0.04);
 			IDLE_TICKS.put(sp.getUuid(), 0);
 			stopGuardPursuit((ServerWorld) world, sp);
-			if (progress >= 3) {
-				RAIL_WORK.remove(sp.getUuid());
+			if (step == 2) {
 				giveLaborDays(sp, 2);
 				sp.sendMessage(Text.literal("§a+2 трудодня §7— участок закреплён"), true);
 			} else {
-				RAIL_WORK.put(sp.getUuid(), progress);
-				sp.sendMessage(Text.literal("§7Закрепление пути: " + progress + "/3"), true);
+				sp.sendMessage(Text.literal(step == 0 ? "§7Шпала на месте. Забей крепления молотком." : "§7Крепления забиты. Затяни болты ключом."), true);
 			}
 			return ActionResult.SUCCESS;
 		});
@@ -251,21 +267,25 @@ public class GulagCraftMod implements ModInitializer {
 			ServerWorld overworld = server.getOverworld();
 			GulagCampState campState = GulagCampState.getServerState(overworld);
 			List<ServerPlayerEntity> players = server.getPlayerManager().getPlayerList();
+			if (campState.campBuilt && !campState.railUpgraded && overworld.getTime() % 40 == 0
+					&& overworld.getChunkManager().isChunkLoaded(campState.campCenter.getX() >> 4, campState.campCenter.getZ() >> 4)) {
+				upgradeOldWorksite(overworld, campState);
+			}
 
 			// Регенерация угольного забоя
-			if (!COAL_REGEN_TIMERS.isEmpty()) {
-				Iterator<Map.Entry<BlockPos, Integer>> it = COAL_REGEN_TIMERS.entrySet().iterator();
+			if (overworld.getTime() % 20 == 0 && !campState.coalRegrowth.isEmpty()) {
+				Iterator<Map.Entry<BlockPos, Long>> it = campState.coalRegrowth.entrySet().iterator();
 				while (it.hasNext()) {
-					Map.Entry<BlockPos, Integer> entry = it.next();
-					int left = entry.getValue() - 1;
-					if (left <= 0) {
+					Map.Entry<BlockPos, Long> entry = it.next();
+					if (entry.getValue() <= overworld.getTime()) {
 						BlockPos p = entry.getKey();
-						if (overworld.getBlockState(p).isAir()) {
+						if (overworld.getChunkManager().isChunkLoaded(p.getX() >> 4, p.getZ() >> 4)
+								&& overworld.getBlockState(p).isAir()
+								&& overworld.getOtherEntities(null, new Box(p), e -> e.isAlive()).isEmpty()) {
 							overworld.setBlockState(p, Blocks.COAL_ORE.getDefaultState(), 3);
+							it.remove();
+							campState.markDirty();
 						}
-						it.remove();
-					} else {
-						entry.setValue(left);
 					}
 				}
 			}
@@ -455,6 +475,38 @@ public class GulagCraftMod implements ModInitializer {
 		for (WardenGuardEntity guard : world.getEntitiesByClass(WardenGuardEntity.class, player.getBoundingBox().expand(40), g -> g.getTarget() == player)) {
 			guard.setTarget(null);
 		}
+	}
+
+	private static void upgradeOldWorksite(ServerWorld world, GulagCampState camp) {
+		BlockPos c = camp.campCenter;
+		// Wait until all worksite chunks are loaded; never load terrain as a side effect.
+		for (int dx : new int[]{-21, -13, 6, 9}) for (int dz : new int[]{-3, 2, 5, 17})
+			if (!world.getChunkManager().isChunkLoaded((c.getX() + dx) >> 4, (c.getZ() + dz) >> 4)) return;
+		for (int z = 2; z <= 17; z++) {
+			BlockPos middle = c.add(8, 0, z);
+			if (!world.getBlockState(middle).isOf(ModBlocks.RAIL_WORK)) continue;
+			for (int part : new int[]{0, 2}) {
+				BlockPos side = c.add(7 + part, 0, z);
+				if (world.getBlockState(side).isAir() && world.getOtherEntities(null, new Box(side), e -> e.isAlive()).isEmpty())
+					world.setBlockState(side, ModBlocks.RAIL_WORK.getDefaultState().with(RailWorkBlock.PART, part), 3);
+			}
+		}
+		BlockPos chestPos = c.add(6, 0, 2);
+		if (world.getBlockEntity(chestPos) instanceof ChestBlockEntity chest) {
+			if (chest.getStack(6).isEmpty()) chest.setStack(6, new ItemStack(ModItems.TRACK_HAMMER));
+			if (chest.getStack(7).isEmpty()) chest.setStack(7, new ItemStack(ModItems.TRACK_WRENCH));
+			chest.markDirty();
+		}
+		// Restore missing original coal deposits without replacing the player's blocks.
+		for (int x = 0; x <= 8; x++) for (int z = 0; z <= 8; z++) {
+			int height = 4 - (Math.abs(x - 4) + Math.abs(z - 4)) / 2;
+			for (int y = 0; y <= height; y++) if ((x + y + z) % 2 == 0) {
+				BlockPos p = c.add(-21 + x, y, -3 + z);
+				if (world.getBlockState(p).isAir()) camp.coalRegrowth.putIfAbsent(p, world.getTime() + 300);
+			}
+		}
+		camp.railUpgraded = true;
+		camp.markDirty();
 	}
 
 	private static void buildBillboardTower(ServerWorld world, BlockPos center) {

@@ -1,6 +1,7 @@
 package com.gulagcraft.world;
 
 import com.gulagcraft.block.ModBlocks;
+import com.gulagcraft.block.RailWorkBlock;
 import com.gulagcraft.entity.CampVendorEntity;
 import com.gulagcraft.entity.ModEntities;
 import com.gulagcraft.entity.PrisonerEntity;
@@ -253,16 +254,20 @@ public class CampBuilder {
 			if (dz % 2 == 0) {
 				world.setBlockState(origin.add(1, -1, dz), Blocks.DARK_OAK_PLANKS.getDefaultState(), 3);
 			}
-			world.setBlockState(origin.add(1, 0, dz), ModBlocks.RAIL_WORK.getDefaultState(), 3);
+			for (int part = 0; part < 3; part++) {
+				world.setBlockState(origin.add(part, 0, dz), ModBlocks.RAIL_WORK.getDefaultState().with(RailWorkBlock.PART, part), 3);
+			}
 		}
 		BlockPos railChest = origin.add(-1, 0, 0);
 		world.setBlockState(railChest, Blocks.CHEST.getDefaultState(), 3);
 		if (world.getBlockEntity(railChest) instanceof ChestBlockEntity chest) {
 			chest.setStack(0, new ItemStack(Items.IRON_PICKAXE));
-			chest.setStack(1, new ItemStack(Items.BREAD, 2));
+			chest.setStack(1, new ItemStack(ModItems.TRACK_HAMMER));
+			chest.setStack(2, new ItemStack(Items.BREAD, 2));
+			chest.setStack(3, new ItemStack(ModItems.TRACK_WRENCH));
 			chest.markDirty();
 		}
-		placeSign(world, origin.add(3, 0, 0), "§eЖЕЛЕЗНАЯ ДОРОГА", "§fПКМ ПО ПУТЯМ", "ТРИ УДАРА — ОПЛАТА", "ТОЛЬКО В СМЕНУ");
+		placeSign(world, origin.add(3, 0, 0), "§eЖЕЛЕЗНАЯ ДОРОГА", "РУКА → МОЛОТОК → КЛЮЧ", "ПКМ ПО УЧАСТКУ", "ИНСТРУМЕНТ В СУНДУКЕ");
 	}
 
 	private static void buildYardDetails(ServerWorld world, BlockPos c) {

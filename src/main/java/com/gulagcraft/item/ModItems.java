@@ -18,6 +18,8 @@ import net.minecraft.registry.Registry;
 import net.minecraft.util.Identifier;
 
 public class ModItems {
+	public static final Item TRACK_HAMMER = register("track_hammer", new Item(new Item.Settings().maxCount(1)));
+	public static final Item TRACK_WRENCH = register("track_wrench", new Item(new Item.Settings().maxCount(1)));
 	public static final FoodComponent BALANDA_FOOD = new FoodComponent.Builder()
 			.nutrition(4)
 			.saturationModifier(0.3f)

@@ -40,5 +40,7 @@
   "subtitles.gulagcraft.tank_diesel": "Рёв танка вдалеке",
   "subtitles.gulagcraft.truck_drive": "Грузовик проезжает мимо",
   "subtitles.gulagcraft.distant_war": "Выстрелы вдалеке",
-  "subtitles.gulagcraft.factory_workers": "Шум завода и голоса вдалеке"
+  "subtitles.gulagcraft.factory_workers": "Шум завода и голоса вдалеке",
+  "item.gulagcraft.track_hammer": "Track hammer",
+  "item.gulagcraft.track_wrench": "Track wrench"
 }
