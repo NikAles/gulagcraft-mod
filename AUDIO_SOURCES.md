@@ -15,3 +15,7 @@ of `factory_workers_distant.ogg` could not be established, so it was removed.
 CC0. The creator's [listing](https://reactorcore.itch.io/russian-swears-voice-pack)
 states that no generative AI was used. They are individual spoken words, not a
 recording of an actual factory. The source MP3s were converted to mono Vorbis.
+
+`camp_wind.ogg`: 28-second mono excerpt from [Howling wind](https://commons.wikimedia.org/wiki/File:Howling_wind.ogg),
+recorded by Tvabutzku1234 and released under CC0. The original records wind
+howling in a building; the excerpt was converted to mono for positional sound.

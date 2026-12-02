@@ -23,6 +23,10 @@
       "gulagcraft:truck_drive"
     ]
   },
+  "camp_wind": {
+    "subtitle": "subtitles.gulagcraft.camp_wind",
+    "sounds": [{"name": "gulagcraft:camp_wind", "stream": true}]
+  },
   "distant_workers": {
     "subtitle": "subtitles.gulagcraft.factory_workers",
     "sounds": ["gulagcraft:distant_worker_1", "gulagcraft:distant_worker_2", "gulagcraft:distant_worker_3"]

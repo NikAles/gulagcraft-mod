@@ -176,7 +176,10 @@ public class CampBuilder {
 		world.setBlockState(base.add(0, 8, 0), Blocks.GLOWSTONE.getDefaultState(), 3);
 		world.setBlockState(base.add(1, 8, 1), ModBlocks.PROPAGANDA_SPEAKER.getDefaultState(), 3);
 		for (int x : new int[]{-1, 1}) for (int z : new int[]{-1, 1}) {
-			for (int y = 8; y < 10; y++) world.setBlockState(base.add(x, y, z), Blocks.SPRUCE_FENCE.getDefaultState(), 3);
+			for (int y = 8; y < 10; y++) {
+				if (x == 1 && z == 1 && y == 8) continue;
+				world.setBlockState(base.add(x, y, z), Blocks.SPRUCE_FENCE.getDefaultState(), 3);
+			}
 		}
 		world.setBlockState(base.add(0, 8, -1), Blocks.LANTERN.getDefaultState(), 3);
 	}

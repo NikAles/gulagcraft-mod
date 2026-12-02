@@ -47,5 +47,6 @@
   "item.gulagcraft.carry_rail": "Рельс",
   "item.gulagcraft.carry_nails": "Ящик креплений",
   "block.gulagcraft.supply_crate": "Ящик снабжения",
-  "block.gulagcraft.mine_support": "Шахтная крепь"
+  "block.gulagcraft.mine_support": "Шахтная крепь",
+  "subtitles.gulagcraft.camp_wind": "Ветер воет за стенами"
 }

@@ -95,6 +95,7 @@ public class GulagCraftMod implements ModInitializer {
 	private static int bomberTickCounter = 300;
 	private static int vehicleTickCounter = 180;
 	private static int distantEventCounter = 120;
+	private static int windCounter = 500;
 	private static int railDecayCounter = 0;
 	private static GulagSchedule.Phase lastPhase = null;
 
@@ -491,6 +492,14 @@ public class GulagCraftMod implements ModInitializer {
 			}
 
 			if (!players.isEmpty()) {
+				if (++windCounter >= 760) {
+					windCounter = 0;
+					List<ServerPlayerEntity> local = players.stream().filter(p -> p.getWorld() == overworld).toList();
+					if (!local.isEmpty()) {
+						ServerPlayerEntity listener = local.get(overworld.random.nextInt(local.size()));
+						overworld.playSound(null, listener.getBlockPos(), ModSounds.CAMP_WIND, SoundCategory.AMBIENT, 1.2f, 1.0f);
+					}
+				}
 				// 1. Листовки с неба (каждые 6 секунд)
 				leafletTickCounter++;
 				if (leafletTickCounter >= 120) {
@@ -822,7 +831,7 @@ public class GulagCraftMod implements ModInitializer {
 				case 1 -> "§eНужно 20 угля. Пусть один добывает, другой укрепляет забой; сдайте рядом со мной.";
 				case 2 -> "§eПомогите бригаде на восьми участках пути: готово " + Math.min(8, camp.storyRailWork) + "/8.";
 				case 3 -> "§eНужны две пачки «Беломора» и две банки шпрот. Их можно распределить между собой.";
-				case 4 -> "§eПродвиньте железную дорогу до передовой базы. Сейчас " + Math.max(0, camp.railFront - 18) + "/24 участков.";
+				case 4 -> "§eПродвиньте железную дорогу к передовой. Сейчас " + Math.max(0, camp.railFront - 18) + "/24 участков.";
 				case 5 -> "§eДля побега принесите вместе 16 угля и четыре баланды.";
 				default -> "§7Поговорите со мной ещё раз.";
 			};
@@ -841,7 +850,7 @@ public class GulagCraftMod implements ModInitializer {
 			case 1 -> "§eСхема готова. Теперь нужен уголь: принесите вместе 20 кусков.";
 			case 2 -> "§eТопливо есть. Помогите бригаде на восьми участках — это наш повод быть у края лагеря.";
 			case 3 -> "§eПуть отвлёк охрану. Достаньте две пачки «Беломора» и две банки шпрот.";
-			case 4 -> "§eДежурный согласен отвернуться. Продвиньте путь до передовой базы: 24 новых участка.";
+			case 4 -> "§eДежурный согласен отвернуться. Продвиньте путь к передовой: 24 новых участка.";
 			case 5 -> "§eМаршрут известен. Соберите 16 угля и четыре баланды на дорогу.";
 			default -> "§eВсё готово. Каждый должен уйти за границу холода; держитесь вместе.";
 		};
