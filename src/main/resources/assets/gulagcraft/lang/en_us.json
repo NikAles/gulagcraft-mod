@@ -22,5 +22,7 @@
   "block.gulagcraft.propaganda_speaker": "Громкоговоритель",
   "block.gulagcraft.monument_block": "Бюст Вождя",
   "block.gulagcraft.barbed_wire": "Колючая проволока",
-  "entity.gulagcraft.shtefanov": "Штефанов"
+  "entity.gulagcraft.shtefanov": "Штефанов",
+  "block.gulagcraft.billboard_core": "Агитационный щит (30м)",
+  "block.gulagcraft.gulag_casino": "Казино «Три Топора»"
 }

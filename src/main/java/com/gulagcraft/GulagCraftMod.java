@@ -1,8 +1,10 @@
 package com.gulagcraft;
 
+import com.gulagcraft.block.ModBlockEntities;
 import com.gulagcraft.block.ModBlocks;
 import com.gulagcraft.entity.ModEntities;
 import com.gulagcraft.item.LeafletItem;
+import com.gulagcraft.item.ModArmorMaterials;
 import com.gulagcraft.item.ModItems;
 import com.gulagcraft.network.OpenLeafletPayload;
 import net.fabricmc.api.ModInitializer;
@@ -47,7 +49,7 @@ public class GulagCraftMod implements ModInitializer {
 
 	private static final Map<UUID, Integer> IDLE_TICKS = new HashMap<>();
 	private static int leafletTickCounter = 0;
-	private static int standTickCounter = 0;
+	private static int standTickCounter = 240; // первый стенд построится через 6 секунд после входа
 
 	public static final ItemGroup GULAG_GROUP = Registry.register(
 			Registries.ITEM_GROUP,
@@ -74,6 +76,8 @@ public class GulagCraftMod implements ModInitializer {
 						entries.add(ModItems.VORKUTA_TICKET);
 						entries.add(ModItems.COLLECTIVIZATION_DECREE);
 						entries.add(ModItems.LEAFLET);
+						entries.add(ModItems.GULAG_CASINO);
+						entries.add(ModItems.BILLBOARD_CORE);
 						entries.add(ModItems.PROPAGANDA_SPEAKER);
 						entries.add(ModItems.MONUMENT_BLOCK);
 						entries.add(ModItems.BARBED_WIRE);
@@ -86,7 +90,9 @@ public class GulagCraftMod implements ModInitializer {
 	public void onInitialize() {
 		PayloadTypeRegistry.playS2C().register(OpenLeafletPayload.ID, OpenLeafletPayload.CODEC);
 
+		ModArmorMaterials.initialize();
 		ModBlocks.initialize();
+		ModBlockEntities.initialize();
 		ModItems.initialize();
 		ModEntities.initialize();
 
@@ -148,15 +154,15 @@ public class GulagCraftMod implements ModInitializer {
 					}
 				}
 
-				// Раз в 15 секунд ставим агитационный стенд с баннером и табличкой на прогруженном участке вокруг игрока
+				// Каждые 18 секунд ставим огромную 30-блоковую вышку с гигантским билбордом и казино рядом
 				standTickCounter++;
-				if (standTickCounter >= 300) {
+				if (standTickCounter >= 360) {
 					standTickCounter = 0;
 					ServerPlayerEntity target = players.get(overworld.random.nextInt(players.size()));
 					ServerWorld world = target.getServerWorld();
 					if (world.getRegistryKey() == World.OVERWORLD) {
 						double angle = world.random.nextDouble() * Math.PI * 2.0;
-						double dist = 16.0 + world.random.nextDouble() * 22.0;
+						double dist = 26.0 + world.random.nextDouble() * 18.0;
 						int x = (int) Math.floor(target.getX() + Math.cos(angle) * dist);
 						int z = (int) Math.floor(target.getZ() + Math.sin(angle) * dist);
 
@@ -165,43 +171,54 @@ public class GulagCraftMod implements ModInitializer {
 							BlockPos center = new BlockPos(x, y, z);
 							BlockPos ground = center.down();
 							if (y > world.getBottomY() + 2
+									&& y + 32 < world.getTopY()
 									&& world.getBlockState(ground).isSolidBlock(world, ground)
 									&& !world.getBlockState(ground).isOf(Blocks.RED_WOOL)
 									&& world.getBlockState(center).isAir()) {
 
-								for (int ox = -1; ox <= 1; ox++) {
+								// Фундамент 5x3
+								for (int ox = -2; ox <= 2; ox++) {
 									for (int oz = -1; oz <= 1; oz++) {
 										BlockPos p = center.add(ox, -1, oz);
-										if (world.getBlockState(p).isSolidBlock(world, p)) {
-											world.setBlockState(p, (ox == 0 && oz == 0) ? Blocks.RED_WOOL.getDefaultState() : Blocks.COBBLESTONE.getDefaultState(), 3);
+										world.setBlockState(p, (ox == 0 && oz == 0) ? Blocks.RED_WOOL.getDefaultState() : Blocks.STONE_BRICKS.getDefaultState(), 3);
+									}
+								}
+
+								// Две стальные опоры высотой 30 блоков
+								for (int h = 0; h < 30; h++) {
+									boolean beam = (h % 6 == 0 || h == 29);
+									BlockState colState = beam ? Blocks.IRON_BLOCK.getDefaultState() : Blocks.IRON_BARS.getDefaultState();
+									world.setBlockState(center.add(-2, h, 0), colState, 3);
+									world.setBlockState(center.add(2, h, 0), colState, 3);
+									if (beam) {
+										for (int bx = -1; bx <= 1; bx++) {
+											world.setBlockState(center.add(bx, h, 0), Blocks.IRON_BLOCK.getDefaultState(), 3);
 										}
 									}
 								}
 
-								world.setBlockState(center, Blocks.OAK_FENCE.getDefaultState(), 3);
-								world.setBlockState(center.up(), Blocks.OAK_FENCE.getDefaultState(), 3);
-								world.setBlockState(center.up(2), Blocks.RED_BANNER.getDefaultState(), 3);
+								// Фонари и ядро огромного светящегося билборда на высоте y+24 (растягивается до y+30)
+								world.setBlockState(center.add(-2, 29, 1), Blocks.GLOWSTONE.getDefaultState(), 3);
+								world.setBlockState(center.add(2, 29, 1), Blocks.GLOWSTONE.getDefaultState(), 3);
+								world.setBlockState(center.add(0, 24, 0), ModBlocks.BILLBOARD_CORE.getDefaultState(), 3);
 
-								BlockPos westPole = center.west();
-								if (world.getBlockState(westPole).isAir()) {
-									world.setBlockState(westPole, Blocks.OAK_FENCE.getDefaultState(), 3);
-									world.setBlockState(westPole.up(), Blocks.TORCH.getDefaultState(), 3);
-								}
+								// Казино и громкоговоритель у подножия вышки
+								world.setBlockState(center.add(-1, 0, 1), ModBlocks.GULAG_CASINO.getDefaultState(), 3);
+								world.setBlockState(center.add(1, 0, 1), ModBlocks.PROPAGANDA_SPEAKER.getDefaultState(), 3);
 
-								BlockPos signPos = center.east();
-								if (world.getBlockState(signPos).isAir() && world.getBlockState(signPos.down()).isSolidBlock(world, signPos.down())) {
-									BlockState signState = Blocks.OAK_SIGN.getDefaultState();
-									world.setBlockState(signPos, signState, 3);
-									if (world.getBlockEntity(signPos) instanceof SignBlockEntity sign) {
-										SignText text = new SignText()
-												.withMessage(0, Text.literal("§4ПОДПИШИ"))
-												.withMessage(1, Text.literal("§4КОНТРАКТ!"))
-												.withMessage(2, Text.literal("ВЫПЛАТЫ"))
-												.withMessage(3, Text.literal("СВОИМ!"));
-										sign.setText(text, true);
-										sign.markDirty();
-										world.updateListeners(signPos, signState, signState, 3);
-									}
+								// Табличка с призывом
+								BlockPos signPos = center.add(0, 0, 1);
+								BlockState signState = Blocks.OAK_SIGN.getDefaultState();
+								world.setBlockState(signPos, signState, 3);
+								if (world.getBlockEntity(signPos) instanceof SignBlockEntity sign) {
+									SignText text = new SignText()
+											.withMessage(0, Text.literal("§4ПОДПИШИ"))
+											.withMessage(1, Text.literal("§4КОНТРАКТ!"))
+											.withMessage(2, Text.literal("ВЫПЛАТЫ"))
+											.withMessage(3, Text.literal("СВОИМ!"));
+									sign.setText(text, true);
+									sign.markDirty();
+									world.updateListeners(signPos, signState, signState, 3);
 								}
 							}
 						}

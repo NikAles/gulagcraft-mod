@@ -1,8 +1,10 @@
 package com.gulagcraft.client;
 
 import com.gulagcraft.GulagCraftMod;
+import com.gulagcraft.block.ModBlockEntities;
 import com.gulagcraft.block.ModBlocks;
 import com.gulagcraft.client.gui.LeafletBookScreen;
+import com.gulagcraft.client.render.BillboardBlockEntityRenderer;
 import com.gulagcraft.entity.ModEntities;
 import com.gulagcraft.entity.ShtefanovEntity;
 import com.gulagcraft.network.OpenLeafletPayload;
@@ -15,6 +17,7 @@ import net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.render.RenderLayer;
+import net.minecraft.client.render.block.entity.BlockEntityRendererFactories;
 import net.minecraft.client.render.entity.BipedEntityRenderer;
 import net.minecraft.client.render.entity.model.BipedEntityModel;
 import net.minecraft.client.render.entity.model.EntityModelLayers;
@@ -33,10 +36,12 @@ public class GulagCraftClient implements ClientModInitializer {
 	private static boolean wasLookingAtStalin = false;
 	private static int factorySoundTimer = 0;
 	private static int droneSoundTimer = 0;
+	private static int screamSoundTimer = 0;
 
 	@Override
 	public void onInitializeClient() {
 		BlockRenderLayerMap.INSTANCE.putBlock(ModBlocks.BARBED_WIRE, RenderLayer.getCutout());
+		BlockEntityRendererFactories.register(ModBlockEntities.BILLBOARD, BillboardBlockEntityRenderer::new);
 
 		EntityRendererRegistry.register(ModEntities.SHTEFANOV, context ->
 				new BipedEntityRenderer<ShtefanovEntity, BipedEntityModel<ShtefanovEntity>>(
@@ -67,8 +72,9 @@ public class GulagCraftClient implements ClientModInitializer {
 			}
 			if (client.isPaused()) return;
 
-			// 1. Пепел летит с неба вокруг игрока
 			var rand = client.world.random;
+
+			// 1. Пепел летит с неба вокруг игрока
 			for (int i = 0; i < 6; i++) {
 				double px = client.player.getX() + (rand.nextDouble() - 0.5) * 32.0;
 				double pz = client.player.getZ() + (rand.nextDouble() - 0.5) * 32.0;
@@ -82,7 +88,19 @@ public class GulagCraftClient implements ClientModInitializer {
 				client.world.addParticle(ParticleTypes.WHITE_ASH, px, py, pz, 0.02, -0.04, 0.01);
 			}
 
-			// 2. Тяжёлые металлические звуки и звуки работающего завода вдалеке
+			// 2. Громкие страшные крики при поедании Советского мороженого
+			if (client.player.hasStatusEffect(StatusEffects.DARKNESS)) {
+				screamSoundTimer++;
+				if (screamSoundTimer >= 42) {
+					screamSoundTimer = 0;
+					client.player.playSound(SoundEvents.ENTITY_GHAST_SCREAM, 2.5f, 0.35f + rand.nextFloat() * 0.15f);
+					client.player.playSound(SoundEvents.ENTITY_ENDERMAN_SCREAM, 2.0f, 0.30f + rand.nextFloat() * 0.15f);
+				}
+			} else {
+				screamSoundTimer = 40;
+			}
+
+			// 3. Тяжёлые металлические звуки и звуки работающего завода вдалеке
 			factorySoundTimer++;
 			if (factorySoundTimer >= 110 + rand.nextInt(90)) {
 				factorySoundTimer = 0;
@@ -95,7 +113,6 @@ public class GulagCraftClient implements ClientModInitializer {
 				int pick = rand.nextInt(5);
 				SoundEvent sound;
 				float pitch;
-				float vol = 0.8f;
 				switch (pick) {
 					case 0 -> { sound = SoundEvents.BLOCK_ANVIL_LAND; pitch = 0.25f + rand.nextFloat() * 0.1f; }
 					case 1 -> { sound = SoundEvents.ENTITY_IRON_GOLEM_HURT; pitch = 0.28f + rand.nextFloat() * 0.1f; }
@@ -103,7 +120,7 @@ public class GulagCraftClient implements ClientModInitializer {
 					case 3 -> { sound = SoundEvents.BLOCK_IRON_DOOR_CLOSE; pitch = 0.32f + rand.nextFloat() * 0.12f; }
 					default -> { sound = SoundEvents.BLOCK_CHAIN_BREAK; pitch = 0.35f + rand.nextFloat() * 0.1f; }
 				}
-				client.world.playSound(sx, sy, sz, sound, SoundCategory.AMBIENT, vol, pitch, true);
+				client.world.playSound(sx, sy, sz, sound, SoundCategory.AMBIENT, 0.9f, pitch, true);
 			}
 
 			// Низкий фоновый гул завода / ветра Сибири
@@ -116,10 +133,10 @@ public class GulagCraftClient implements ClientModInitializer {
 				SoundEvent ambient = rand.nextBoolean()
 						? SoundEvents.BLOCK_BEACON_AMBIENT
 						: SoundEvents.AMBIENT_BASALT_DELTAS_MOOD.value();
-				client.world.playSound(sx, client.player.getY(), sz, ambient, SoundCategory.AMBIENT, 0.55f, 0.28f, true);
+				client.world.playSound(sx, client.player.getY(), sz, ambient, SoundCategory.AMBIENT, 0.6f, 0.28f, true);
 			}
 
-			// 3. Проверка взгляда на солнце-Сталина
+			// 4. Проверка взгляда на солнце-Сталина
 			float skyAngle = client.world.getSkyAngle(1.0F);
 			double sunRad = skyAngle * Math.PI * 2.0;
 			Vec3d sunDir = new Vec3d(-Math.sin(sunRad), Math.cos(sunRad), 0.0).normalize();
@@ -130,7 +147,7 @@ public class GulagCraftClient implements ClientModInitializer {
 				if (lookingAtStalin) {
 					client.inGameHud.setOverlayMessage(Text.literal("§4§lСталин следит за вами..."), false);
 					if (!wasLookingAtStalin) {
-						client.player.playSound(SoundEvents.AMBIENT_CAVE.value(), 0.7f, 0.5f);
+						client.player.playSound(SoundEvents.AMBIENT_CAVE.value(), 0.9f, 0.5f);
 					}
 				}
 			} else {

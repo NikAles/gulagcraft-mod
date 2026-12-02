@@ -27,6 +27,18 @@ public class ModBlocks {
 			new BarbedWireBlock(AbstractBlock.Settings.copy(Blocks.COBWEB).noCollision().nonOpaque().strength(3.0f))
 	);
 
+	public static final Block BILLBOARD_CORE = Registry.register(
+			Registries.BLOCK,
+			Identifier.of(GulagCraftMod.MOD_ID, "billboard_core"),
+			new BillboardBlock(AbstractBlock.Settings.copy(Blocks.IRON_BLOCK).strength(3.0f).luminance(state -> 12))
+	);
+
+	public static final Block GULAG_CASINO = Registry.register(
+			Registries.BLOCK,
+			Identifier.of(GulagCraftMod.MOD_ID, "gulag_casino"),
+			new GulagCasinoBlock(AbstractBlock.Settings.copy(Blocks.IRON_BLOCK).strength(3.0f).luminance(state -> 8))
+	);
+
 	public static void initialize() {
 	}
 }

@@ -7,7 +7,6 @@ import net.minecraft.component.type.FoodComponent;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.effect.StatusEffects;
 import net.minecraft.item.ArmorItem;
-import net.minecraft.item.ArmorMaterials;
 import net.minecraft.item.BlockItem;
 import net.minecraft.item.Item;
 import net.minecraft.item.PickaxeItem;
@@ -107,10 +106,10 @@ public class ModItems {
 			new FoodCouponItem(new Item.Settings().maxCount(32)));
 
 	public static final Item USHANKA_HAT = register("ushanka_hat",
-			new ArmorItem(ArmorMaterials.IRON, ArmorItem.Type.HELMET, new Item.Settings().maxDamage(180)));
+			new ArmorItem(ModArmorMaterials.GULAG_CLOTH, ArmorItem.Type.HELMET, new Item.Settings().maxDamage(180)));
 
 	public static final Item PRISON_ROBE = register("prison_robe",
-			new ArmorItem(ArmorMaterials.IRON, ArmorItem.Type.CHESTPLATE, new Item.Settings().maxDamage(240)));
+			new ArmorItem(ModArmorMaterials.GULAG_CLOTH, ArmorItem.Type.CHESTPLATE, new Item.Settings().maxDamage(240)));
 
 	public static final Item SHTEFANOV_SPAWN_EGG = register("shtefanov_spawn_egg",
 			new SpawnEggItem(ModEntities.SHTEFANOV, 0x2D323C, 0xE1BEA5, new Item.Settings()));
@@ -123,6 +122,12 @@ public class ModItems {
 
 	public static final Item BARBED_WIRE = register("barbed_wire",
 			new BlockItem(ModBlocks.BARBED_WIRE, new Item.Settings()));
+
+	public static final Item BILLBOARD_CORE = register("billboard_core",
+			new BlockItem(ModBlocks.BILLBOARD_CORE, new Item.Settings()));
+
+	public static final Item GULAG_CASINO = register("gulag_casino",
+			new BlockItem(ModBlocks.GULAG_CASINO, new Item.Settings()));
 
 	private static Item register(String name, Item item) {
 		return Registry.register(Registries.ITEM, Identifier.of(GulagCraftMod.MOD_ID, name), item);
