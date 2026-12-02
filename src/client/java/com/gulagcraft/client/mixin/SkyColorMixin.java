@@ -12,7 +12,7 @@ public class SkyColorMixin {
 	@Inject(method = "getSkyColor", at = @At("RETURN"), cancellable = true)
 	private void gulagcraft$gloomySky(Vec3d cameraPos, float tickDelta, CallbackInfoReturnable<Vec3d> cir) {
 		Vec3d orig = cir.getReturnValue();
-		double gray = (orig.x * 0.299 + orig.y * 0.587 + orig.z * 0.114) * 0.45;
-		cir.setReturnValue(new Vec3d(gray, gray, gray * 1.05));
+		double gray = Math.max(0.04, Math.min(0.16, (orig.x * 0.299 + orig.y * 0.587 + orig.z * 0.114) * 0.28));
+		cir.setReturnValue(new Vec3d(gray, gray, gray * 1.06));
 	}
 }

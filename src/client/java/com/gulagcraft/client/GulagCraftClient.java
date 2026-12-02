@@ -19,6 +19,9 @@ import net.minecraft.client.render.entity.BipedEntityRenderer;
 import net.minecraft.client.render.entity.model.BipedEntityModel;
 import net.minecraft.client.render.entity.model.EntityModelLayers;
 import net.minecraft.entity.effect.StatusEffects;
+import net.minecraft.particle.ParticleTypes;
+import net.minecraft.sound.SoundCategory;
+import net.minecraft.sound.SoundEvent;
 import net.minecraft.sound.SoundEvents;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
@@ -28,10 +31,13 @@ public class GulagCraftClient implements ClientModInitializer {
 	private static final Identifier SHTEFANOV_TEXTURE = Identifier.of(GulagCraftMod.MOD_ID, "textures/entity/shtefanov.png");
 	private static boolean lookingAtStalin = false;
 	private static boolean wasLookingAtStalin = false;
+	private static int factorySoundTimer = 0;
+	private static int droneSoundTimer = 0;
 
 	@Override
 	public void onInitializeClient() {
 		BlockRenderLayerMap.INSTANCE.putBlock(ModBlocks.BARBED_WIRE, RenderLayer.getCutout());
+
 		EntityRendererRegistry.register(ModEntities.SHTEFANOV, context ->
 				new BipedEntityRenderer<ShtefanovEntity, BipedEntityModel<ShtefanovEntity>>(
 						context,
@@ -59,7 +65,61 @@ public class GulagCraftClient implements ClientModInitializer {
 				wasLookingAtStalin = false;
 				return;
 			}
+			if (client.isPaused()) return;
 
+			// 1. Пепел летит с неба вокруг игрока
+			var rand = client.world.random;
+			for (int i = 0; i < 6; i++) {
+				double px = client.player.getX() + (rand.nextDouble() - 0.5) * 32.0;
+				double pz = client.player.getZ() + (rand.nextDouble() - 0.5) * 32.0;
+				double py = client.player.getY() + 2.0 + rand.nextDouble() * 14.0;
+				client.world.addParticle(ParticleTypes.ASH, px, py, pz, 0.025, -0.05, 0.015);
+			}
+			for (int i = 0; i < 3; i++) {
+				double px = client.player.getX() + (rand.nextDouble() - 0.5) * 28.0;
+				double pz = client.player.getZ() + (rand.nextDouble() - 0.5) * 28.0;
+				double py = client.player.getY() + 3.0 + rand.nextDouble() * 12.0;
+				client.world.addParticle(ParticleTypes.WHITE_ASH, px, py, pz, 0.02, -0.04, 0.01);
+			}
+
+			// 2. Тяжёлые металлические звуки и звуки работающего завода вдалеке
+			factorySoundTimer++;
+			if (factorySoundTimer >= 110 + rand.nextInt(90)) {
+				factorySoundTimer = 0;
+				double angle = rand.nextDouble() * Math.PI * 2.0;
+				double dist = 14.0 + rand.nextDouble() * 12.0;
+				double sx = client.player.getX() + Math.cos(angle) * dist;
+				double sz = client.player.getZ() + Math.sin(angle) * dist;
+				double sy = client.player.getY() + (rand.nextDouble() - 0.5) * 6.0;
+
+				int pick = rand.nextInt(5);
+				SoundEvent sound;
+				float pitch;
+				float vol = 0.8f;
+				switch (pick) {
+					case 0 -> { sound = SoundEvents.BLOCK_ANVIL_LAND; pitch = 0.25f + rand.nextFloat() * 0.1f; }
+					case 1 -> { sound = SoundEvents.ENTITY_IRON_GOLEM_HURT; pitch = 0.28f + rand.nextFloat() * 0.1f; }
+					case 2 -> { sound = SoundEvents.BLOCK_PISTON_EXTEND; pitch = 0.30f + rand.nextFloat() * 0.1f; }
+					case 3 -> { sound = SoundEvents.BLOCK_IRON_DOOR_CLOSE; pitch = 0.32f + rand.nextFloat() * 0.12f; }
+					default -> { sound = SoundEvents.BLOCK_CHAIN_BREAK; pitch = 0.35f + rand.nextFloat() * 0.1f; }
+				}
+				client.world.playSound(sx, sy, sz, sound, SoundCategory.AMBIENT, vol, pitch, true);
+			}
+
+			// Низкий фоновый гул завода / ветра Сибири
+			droneSoundTimer++;
+			if (droneSoundTimer >= 95) {
+				droneSoundTimer = 0;
+				double angle = rand.nextDouble() * Math.PI * 2.0;
+				double sx = client.player.getX() + Math.cos(angle) * 12.0;
+				double sz = client.player.getZ() + Math.sin(angle) * 12.0;
+				SoundEvent ambient = rand.nextBoolean()
+						? SoundEvents.BLOCK_BEACON_AMBIENT
+						: SoundEvents.AMBIENT_BASALT_DELTAS_MOOD.value();
+				client.world.playSound(sx, client.player.getY(), sz, ambient, SoundCategory.AMBIENT, 0.55f, 0.28f, true);
+			}
+
+			// 3. Проверка взгляда на солнце-Сталина
 			float skyAngle = client.world.getSkyAngle(1.0F);
 			double sunRad = skyAngle * Math.PI * 2.0;
 			Vec3d sunDir = new Vec3d(-Math.sin(sunRad), Math.cos(sunRad), 0.0).normalize();
@@ -70,7 +130,7 @@ public class GulagCraftClient implements ClientModInitializer {
 				if (lookingAtStalin) {
 					client.inGameHud.setOverlayMessage(Text.literal("§4§lСталин следит за вами..."), false);
 					if (!wasLookingAtStalin) {
-						client.player.playSound(SoundEvents.AMBIENT_CAVE.value(), 0.7f, 0.6f);
+						client.player.playSound(SoundEvents.AMBIENT_CAVE.value(), 0.7f, 0.5f);
 					}
 				}
 			} else {
@@ -85,9 +145,14 @@ public class GulagCraftClient implements ClientModInitializer {
 			int w = drawContext.getScaledWindowWidth();
 			int h = drawContext.getScaledWindowHeight();
 
-			// Страшный серый фильтр при поедании Советского мороженого
+			// Постоянный депрессивный тёмно-серый фильтр и мрачная виньетка по краям экрана
+			drawContext.fill(0, 0, w, h, 0x360D0F13);
+			drawContext.fillGradient(0, 0, w, h / 4, 0xA8050608, 0x00050608);
+			drawContext.fillGradient(0, h - h / 4, w, h, 0x00050608, 0xA8050608);
+
+			// Усиленный страшный фильтр при поедании Советского мороженого
 			if (client.player.hasStatusEffect(StatusEffects.DARKNESS)) {
-				drawContext.fill(0, 0, w, h, 0x80101014);
+				drawContext.fill(0, 0, w, h, 0x70101014);
 				drawContext.drawCenteredTextWithShadow(
 						client.textRenderer,
 						Text.literal("§7§lН О С Т А Л Ь Г И Я . . ."),

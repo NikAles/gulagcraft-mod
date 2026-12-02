@@ -4,7 +4,8 @@
 	"compatibilityLevel": "JAVA_21",
 	"client": [
 		"FogMixin",
-		"SkyColorMixin"
+		"SkyColorMixin",
+		"BiomeColorsMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1
