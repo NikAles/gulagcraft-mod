@@ -441,8 +441,8 @@ public class GulagCraftMod implements ModInitializer {
 					if (overworld.random.nextBoolean()) {
 						overworld.playSound(null, soundPos, ModSounds.DISTANT_WAR, SoundCategory.AMBIENT, 2.4f, 0.95f);
 					} else {
-						// Do not play an unverified voice recording as if it were real people.
-						overworld.playSound(null, soundPos, SoundEvents.BLOCK_ANVIL_LAND, SoundCategory.AMBIENT, 1.2f, 0.6f);
+						// Recorded human voice, emitted from a point beyond the yard.
+						overworld.playSound(null, soundPos, ModSounds.DISTANT_WORKERS, SoundCategory.AMBIENT, 2.4f, 1.0f);
 					}
 				}
 			}

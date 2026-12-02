@@ -23,6 +23,10 @@
       "gulagcraft:truck_drive"
     ]
   },
+  "distant_workers": {
+    "subtitle": "subtitles.gulagcraft.factory_workers",
+    "sounds": ["gulagcraft:distant_worker_1", "gulagcraft:distant_worker_2", "gulagcraft:distant_worker_3"]
+  },
   "distant_war": {
     "subtitle": "subtitles.gulagcraft.distant_war",
     "sounds": [

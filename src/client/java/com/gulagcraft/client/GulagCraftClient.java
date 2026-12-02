@@ -12,6 +12,7 @@ import com.gulagcraft.client.render.BomberRenderer;
 import com.gulagcraft.client.render.CosmicHandRenderer;
 import com.gulagcraft.client.render.MilitaryVehicleRenderer;
 import com.gulagcraft.client.render.NpcRenderer;
+import com.gulagcraft.client.render.CampNpcModels;
 import com.gulagcraft.client.render.WardenGuardRenderer;
 import com.gulagcraft.entity.ModEntities;
 import com.gulagcraft.network.CasinoResultPayload;
@@ -56,9 +57,10 @@ public class GulagCraftClient implements ClientModInitializer {
 		BlockRenderLayerMap.INSTANCE.putBlock(ModBlocks.BARBED_WIRE, RenderLayer.getCutout());
 		BlockEntityRendererFactories.register(ModBlockEntities.BILLBOARD, BillboardBlockEntityRenderer::new);
 
-		EntityRendererRegistry.register(ModEntities.SHTEFANOV, ctx -> new NpcRenderer<>(ctx, SHTEFANOV_TEX));
-		EntityRendererRegistry.register(ModEntities.PRISONER, ctx -> new NpcRenderer<>(ctx, PRISONER_TEX));
-		EntityRendererRegistry.register(ModEntities.CAMP_VENDOR, ctx -> new NpcRenderer<>(ctx, VENDOR_TEX));
+		CampNpcModels.register();
+		EntityRendererRegistry.register(ModEntities.SHTEFANOV, ctx -> new NpcRenderer<>(ctx, SHTEFANOV_TEX, CampNpcModels.SHTEFANOV));
+		EntityRendererRegistry.register(ModEntities.PRISONER, ctx -> new NpcRenderer<>(ctx, PRISONER_TEX, CampNpcModels.WORKER));
+		EntityRendererRegistry.register(ModEntities.CAMP_VENDOR, ctx -> new NpcRenderer<>(ctx, VENDOR_TEX, CampNpcModels.VENDOR));
 		EntityRendererRegistry.register(ModEntities.WARDEN_GUARD, WardenGuardRenderer::new);
 		EntityRendererRegistry.register(ModEntities.COSMIC_HAND, CosmicHandRenderer::new);
 		EntityRendererRegistry.register(ModEntities.BOMBER, BomberRenderer::new);

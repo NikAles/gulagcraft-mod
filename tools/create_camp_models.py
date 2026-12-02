@@ -27,6 +27,34 @@ models = {
         box([5, 10, 5.9], [11, 11, 10.1], 'band')]),
 }
 
+# Objects are built from thin cuboids, with the authored icon kept on the front
+# of paper items. These are 1.21.1 item models, not 1.21.4 item definitions.
+models.update({
+    'chifir': ({'cup': 'minecraft:block/iron_block', 'tea': 'minecraft:block/brown_concrete'}, [
+        box([4, 1, 5], [12, 2, 11], 'cup'), box([4, 2, 5], [5, 9, 11], 'cup'),
+        box([11, 2, 5], [12, 9, 11], 'cup'), box([5, 2, 5], [11, 9, 6], 'cup'),
+        box([5, 2, 10], [11, 9, 11], 'cup'), box([5, 2, 6], [11, 7, 10], 'tea'),
+        box([12, 4, 6], [14, 8, 7], 'cup'), box([13, 4, 7], [14, 5, 10], 'cup'), box([13, 7, 7], [14, 8, 10], 'cup')]),
+    'handcuffs': ({'iron': 'minecraft:block/iron_block'}, [
+        box([1, 3, 7], [6, 4, 9], 'iron'), box([1, 8, 7], [6, 9, 9], 'iron'),
+        box([1, 4, 7], [2, 8, 9], 'iron'), box([5, 4, 7], [6, 8, 9], 'iron'),
+        box([10, 3, 7], [15, 4, 9], 'iron'), box([10, 8, 7], [15, 9, 9], 'iron'),
+        box([10, 4, 7], [11, 8, 9], 'iron'), box([14, 4, 7], [15, 8, 9], 'iron'),
+        box([6, 5, 7.5], [10, 6, 8.5], 'iron')]),
+    'ushanka_hat': ({'fur': 'minecraft:block/brown_terracotta', 'trim': 'minecraft:block/gray_wool'}, [
+        box([3, 5, 4], [13, 11, 12], 'fur'), box([2, 3, 4], [4, 8, 12], 'trim'),
+        box([12, 3, 4], [14, 8, 12], 'trim'), box([4, 7, 3], [12, 11, 5], 'trim')]),
+    'prison_robe': ({'cloth': 'minecraft:block/gray_wool', 'belt': 'minecraft:block/brown_terracotta'}, [
+        box([4, 4, 6], [12, 12, 10], 'cloth'), box([2, 5, 6], [4, 11, 10], 'cloth'),
+        box([12, 5, 6], [14, 11, 10], 'cloth'), box([4, 5, 5.8], [12, 6, 10.2], 'belt')]),
+    'red_star_medal': ({'metal': 'minecraft:block/gold_block', 'red': 'minecraft:block/red_terracotta'}, [
+        box([6, 3, 7], [10, 11, 9], 'red'), box([3, 5, 7], [13, 9, 9], 'red'),
+        box([5, 4, 7], [11, 10, 9], 'red'), box([7, 10, 7], [9, 13, 9], 'metal')]),
+})
+
+for name in ('collectivization_decree', 'food_coupon', 'labor_day', 'leaflet', 'vorkuta_ticket'):
+    models[name] = ({'paper': 'gulagcraft:item/' + name}, [box([0, 0, 7.5], [16, 16, 8.5], 'paper')])
+
 for name, (textures, elements) in models.items():
     textures['particle'] = next(iter(textures.values()))
     model = {'textures': textures, 'elements': elements, 'display': DISPLAY}

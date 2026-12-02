@@ -9,3 +9,9 @@ SHA-1 is `cc6d5fb7476f1e378bcdd3325c54d5fbf8fa70a1`.
 The previously bundled `stalin_1` through `stalin_3` recordings were described
 as synthesized in the project history and have been removed. The provenance
 of `factory_workers_distant.ogg` could not be established, so it was removed.
+
+`distant_worker_1` through `distant_worker_3`: excerpts from Reactorcore's
+[Russian swears male voice pack](https://opengameart.org/content/russian-swears-male-voice-pack),
+CC0. The creator's [listing](https://reactorcore.itch.io/russian-swears-voice-pack)
+states that no generative AI was used. They are individual spoken words, not a
+recording of an actual factory. The source MP3s were converted to mono Vorbis.

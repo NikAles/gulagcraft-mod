@@ -14,7 +14,7 @@ public class WardenGuardRenderer extends MobEntityRenderer<WardenGuardEntity, Pl
 	private static final Identifier TEXTURE = Identifier.of(GulagCraftMod.MOD_ID, "textures/entity/warden_guard.png");
 
 	public WardenGuardRenderer(EntityRendererFactory.Context ctx) {
-		super(ctx, new PlayerEntityModel<>(ctx.getPart(EntityModelLayers.PLAYER), false), 1.3f);
+		super(ctx, new PlayerEntityModel<>(ctx.getPart(CampNpcModels.GUARD), false), 1.3f);
 		this.addFeature(new HeldItemFeatureRenderer<>(this, ctx.getHeldItemRenderer()));
 	}
 
