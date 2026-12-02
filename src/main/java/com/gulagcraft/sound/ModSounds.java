@@ -12,7 +12,6 @@ public class ModSounds {
 	public static final SoundEvent TANK_DIESEL = register("tank_diesel");
 	public static final SoundEvent TRUCK_DRIVE = register("truck_drive");
 	public static final SoundEvent DISTANT_WAR = register("distant_war");
-	public static final SoundEvent FACTORY_WORKERS = register("factory_workers");
 
 	private static SoundEvent register(String name) {
 		Identifier id = Identifier.of(GulagCraftMod.MOD_ID, name);

@@ -1,0 +1,11 @@
+# Audio sources
+
+`stalin_archive.ogg`: recording described as Joseph Stalin's 9 May 1945
+victory broadcast, via [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Stalin_announcing_German_surrender.ogg).
+The Commons page marks it public domain in Russia and with the public-domain
+mark, and notes that a US public-domain tag is missing. The downloaded file's
+SHA-1 is `cc6d5fb7476f1e378bcdd3325c54d5fbf8fa70a1`.
+
+The previously bundled `stalin_1` through `stalin_3` recordings were described
+as synthesized in the project history and have been removed. The provenance
+of `factory_workers_distant.ogg` could not be established, so it was removed.
