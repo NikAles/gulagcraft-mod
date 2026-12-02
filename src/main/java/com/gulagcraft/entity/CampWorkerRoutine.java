@@ -13,10 +13,14 @@ final class CampWorkerRoutine {
 	static void tick(PathAwareEntity worker) {
 		if (!(worker.getWorld() instanceof ServerWorld world) || world.getRegistryKey() != World.OVERWORLD) return;
 		GulagCampState camp = GulagCampState.getServerState(world);
-		if (!camp.campBuilt || !worker.getBlockPos().isWithinDistance(camp.campCenter, 45)) return;
+		BlockPos activeBase = camp.outpostZ == 0 ? camp.campCenter : camp.campCenter.add(15, 0, camp.outpostZ);
+		if (!camp.campBuilt || (!worker.getBlockPos().isWithinDistance(camp.campCenter, 45) && !worker.getBlockPos().isWithinDistance(activeBase, 45))) return;
 		GulagSchedule.Phase phase = GulagSchedule.getPhase(world.getTimeOfDay());
 		boolean mine = (worker.getUuid().hashCode() & 1) == 0;
-		BlockPos destination = switch (phase) {
+		BlockPos destination = camp.outpostZ > 0 && worker.getBlockPos().isWithinDistance(activeBase, 45) ? switch (phase) {
+			case MORNING_WORK, EVENING_WORK -> camp.campCenter.add(10, 0, camp.railFront - 1);
+			default -> activeBase;
+		} : switch (phase) {
 			case MORNING_WORK, EVENING_WORK -> mine ? camp.campCenter.add(-15, 0, 6) : camp.campCenter.add(10, 0, 8);
 			case LUNCH, DINNER -> camp.campCenter.add(14, 0, -10);
 			case SLEEP -> camp.campCenter.add(-15, 0, -16);

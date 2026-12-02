@@ -26,6 +26,7 @@ import com.gulagcraft.sound.ModSounds;
 import com.gulagcraft.util.GulagSchedule;
 import com.gulagcraft.world.CampBuilder;
 import com.gulagcraft.world.GulagCampState;
+import com.gulagcraft.world.RailConstruction;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
@@ -215,6 +216,11 @@ public class GulagCraftMod implements ModInitializer {
 						stopGuardPursuit(sw, player);
 						giveLaborDays(player, 1);
 						player.sendMessage(Text.literal("§a+1 Трудодень §7(добыча угля)"), true);
+						if (sw.random.nextInt(16) == 0) {
+							player.addStatusEffect(new StatusEffectInstance(StatusEffects.BLINDNESS, 50, 0));
+							sw.playSound(null, pos, SoundEvents.BLOCK_GRAVEL_BREAK, SoundCategory.BLOCKS, 0.8f, 0.6f);
+							player.sendMessage(Text.literal("§8В забое поднялась угольная пыль!"), true);
+						}
 					}
 				}
 			}
@@ -222,28 +228,68 @@ public class GulagCraftMod implements ModInitializer {
 
 		// Укладка рельсов на стройке железной дороги: сброс простоя +2 Трудодня
 		UseBlockCallback.EVENT.register((player, world, hand, hitResult) -> {
+			if (hand == Hand.MAIN_HAND && player instanceof ServerPlayerEntity sp && world.getRegistryKey() == World.OVERWORLD) {
+				GulagCampState camp = GulagCampState.getServerState(sp.getServer().getOverworld());
+				if (camp.campBuilt && hitResult.getBlockPos().equals(camp.campCenter.add(-11, 0, 6))
+						&& world.getBlockState(hitResult.getBlockPos()).isOf(Blocks.BARREL) && sp.getMainHandStack().isOf(Items.COAL)) {
+					if (consumeItems(sp, Items.COAL, 8)) {
+						int previous = camp.coalDelivered;
+						camp.coalDelivered += 8;
+						camp.markDirty();
+						giveLaborDays(sp, 5);
+						if (previous / 24 < camp.coalDelivered / 24) sp.getInventory().offerOrDrop(new ItemStack(ModItems.BALANDA));
+						sp.sendMessage(Text.literal("§aСдано 8 угля: +5 трудодней. Всего сдано: " + camp.coalDelivered), true);
+					} else sp.sendMessage(Text.literal("§eДля сдачи нужны 8 кусков угля."), true);
+					return ActionResult.SUCCESS;
+				}
+			}
 			if (hand != Hand.MAIN_HAND || !world.getBlockState(hitResult.getBlockPos()).isOf(ModBlocks.RAIL_WORK)) return ActionResult.PASS;
 			if (world.isClient) return ActionResult.SUCCESS;
 			if (!(player instanceof ServerPlayerEntity sp) || world.getRegistryKey() != World.OVERWORLD || player.isCreative() || player.isSpectator()) return ActionResult.PASS;
 			GulagCampState camp = GulagCampState.getServerState(sp.getServer().getOverworld());
 			BlockPos pos = hitResult.getBlockPos();
 			BlockPos relative = pos.subtract(camp.campCenter);
-			if (!camp.campBuilt || relative.getX() < 7 || relative.getX() > 9 || relative.getY() != 0 || relative.getZ() < 2 || relative.getZ() > 17) return ActionResult.PASS;
+			if (!camp.campBuilt || relative.getX() < 7 || relative.getX() > 9 || relative.getY() != 0 || relative.getZ() != camp.railFront) {
+				sp.sendMessage(Text.literal("§7Здесь путь готов. Работай на переднем участке."), true);
+				return ActionResult.SUCCESS;
+			}
 			if (!GulagSchedule.getPhase(world.getTimeOfDay()).workShift) {
 				sp.sendMessage(Text.literal("§7Работы на пути начнутся в смену."), true);
 				return ActionResult.SUCCESS;
 			}
 			int step = world.getBlockState(pos).get(RailWorkBlock.STEP);
+			BlockPos section = camp.campCenter.add(7, 0, relative.getZ());
+			for (int part = 0; part < 3; part++) {
+				BlockState piece = world.getBlockState(section.add(part, 0, 0));
+				if (!piece.isOf(ModBlocks.RAIL_WORK) || piece.get(RailWorkBlock.STEP) != step) {
+					sp.sendMessage(Text.literal("§eУчасток повреждён или перекрыт. Освободи его и отойди, чтобы бригада восстановила разметку."), true);
+					return ActionResult.SUCCESS;
+				}
+			}
 			ItemStack tool = sp.getMainHandStack();
-			boolean rightTool = step == 0 ? tool.isEmpty() : step == 1 ? tool.isOf(ModItems.TRACK_HAMMER) || tool.getItem() instanceof PickaxeItem : tool.isOf(ModItems.TRACK_WRENCH);
+			boolean rightTool = switch (step) {
+				case 0 -> tool.isOf(Items.SPRUCE_PLANKS);
+				case 1 -> tool.isOf(Items.RAIL);
+				case 2 -> tool.isOf(ModItems.TRACK_HAMMER) || tool.getItem() instanceof PickaxeItem;
+				case 3 -> tool.isOf(ModItems.TRACK_WRENCH);
+				default -> false;
+			};
 			if (!rightTool) {
-				sp.sendMessage(Text.literal(step == 0 ? "§eУложи шпалу: нажми пустой рукой." : step == 1 ? "§eЗабей крепления путевым молотком или киркой." : "§eЗатяни болты путевым ключом. Инструменты лежат в сундуке."), true);
+				String hint = switch (step) {
+					case 0 -> "§eВозьми еловые доски из ящика и уложи шпалы.";
+					case 1 -> "§eПринеси рельсы из ящика и уложи их на шпалы.";
+					case 2 -> "§eЗабей крепления путевым молотком или киркой.";
+					case 3 -> "§eЗатяни болты путевым ключом.";
+					default -> "§7Участок уже готов.";
+				};
+				sp.sendMessage(Text.literal(hint), true);
 				return ActionResult.SUCCESS;
 			}
 			long now = world.getTime();
 			if (now - RAIL_LAST_HIT.getOrDefault(sp.getUuid(), -100L) < 12) return ActionResult.SUCCESS;
 			RAIL_LAST_HIT.put(sp.getUuid(), now);
-			int next = (step + 1) % 3;
+			if (step < 2) tool.decrement(1);
+			int next = step + 1;
 			BlockPos start = camp.campCenter.add(7, 0, relative.getZ());
 			for (int part = 0; part < 3; part++) {
 				BlockPos piece = start.add(part, 0, 0);
@@ -251,11 +297,13 @@ public class GulagCraftMod implements ModInitializer {
 				if (pieceState.isOf(ModBlocks.RAIL_WORK)) world.setBlockState(piece, pieceState.with(RailWorkBlock.STEP, next), 3);
 			}
 			sp.swingHand(Hand.MAIN_HAND, true);
-			world.playSound(null, pos, step == 0 ? SoundEvents.BLOCK_WOOD_PLACE : SoundEvents.BLOCK_ANVIL_LAND, SoundCategory.BLOCKS, 0.45f, step == 2 ? 1.6f : 1.1f);
+			world.playSound(null, pos, step == 0 ? SoundEvents.BLOCK_WOOD_PLACE : SoundEvents.BLOCK_ANVIL_LAND, SoundCategory.BLOCKS, 0.45f, step == 3 ? 1.6f : 1.1f);
 			((ServerWorld) world).spawnParticles(ParticleTypes.CRIT, pos.getX() + 0.5, pos.getY() + 0.4, pos.getZ() + 0.5, 5, 0.3, 0.1, 0.3, 0.04);
 			IDLE_TICKS.put(sp.getUuid(), 0);
 			stopGuardPursuit((ServerWorld) world, sp);
-			if (step == 2) {
+			if (step == 3) {
+				camp.railFront++;
+				camp.markDirty();
 				boolean urgent = now < urgentRailWorkUntil;
 				giveLaborDays(sp, urgent ? 3 : 2);
 				sp.sendMessage(Text.literal(urgent ? "§a+3 трудодня §7— срочный участок закреплён" : "§a+2 трудодня §7— участок закреплён"), true);
@@ -267,7 +315,7 @@ public class GulagCraftMod implements ModInitializer {
 					}
 				}
 			} else {
-				sp.sendMessage(Text.literal(step == 0 ? "§7Шпала на месте. Забей крепления молотком." : "§7Крепления забиты. Затяни болты ключом."), true);
+				sp.sendMessage(Text.literal(step == 0 ? "§7Шпалы на месте. Принеси рельсы." : step == 1 ? "§7Рельсы уложены. Забей крепления молотком." : "§7Крепления забиты. Затяни болты ключом."), true);
 			}
 			return ActionResult.SUCCESS;
 		});
@@ -280,6 +328,7 @@ public class GulagCraftMod implements ModInitializer {
 					&& overworld.getChunkManager().isChunkLoaded(campState.campCenter.getX() >> 4, campState.campCenter.getZ() >> 4)) {
 				upgradeOldWorksite(overworld, campState);
 			}
+			if (campState.campBuilt && campState.railUpgraded && overworld.getTime() % 40 == 0) RailConstruction.tick(overworld, campState);
 
 			// Регенерация угольного забоя
 			if (overworld.getTime() % 20 == 0 && !campState.coalRegrowth.isEmpty()) {
@@ -314,13 +363,19 @@ public class GulagCraftMod implements ModInitializer {
 
 			// Контроль Надзирателей за работой / ночным режимом + усталость с кайлом
 			for (ServerPlayerEntity player : players) {
-				boolean insideCamp = player.getWorld() == overworld && campState.campBuilt && player.getBlockPos().isWithinDistance(campState.campCenter, 30);
+				BlockPos workBase = campState.outpostZ == 0 ? campState.campCenter : campState.campCenter.add(15, 0, campState.outpostZ);
+				boolean insideCamp = player.getWorld() == overworld && campState.campBuilt &&
+						(player.getBlockPos().isWithinDistance(campState.campCenter, 30) || player.getBlockPos().isWithinDistance(workBase, 30));
 				if (player.getWorld() == overworld && campState.campBuilt && !player.isCreative() && !player.isSpectator()) {
 					double dx = player.getX() - campState.campCenter.getX();
 					double dz = player.getZ() - campState.campCenter.getZ();
-					double distance = Math.sqrt(dx * dx + dz * dz);
+					double originalDistance = Math.sqrt(dx * dx + dz * dz);
+					double baseX = player.getX() - workBase.getX();
+					double baseZ = player.getZ() - workBase.getZ();
+					double activeDistance = Math.sqrt(baseX * baseX + baseZ * baseZ);
+					double distance = Math.min(originalDistance, activeDistance);
 					int stage = campState.getQuestStage(player.getUuid());
-					if (stage == 4 && distance >= 110) {
+					if (stage == 4 && originalDistance >= 110 && (campState.outpostZ == 0 || activeDistance >= 70)) {
 						campState.setQuestStage(player.getUuid(), 5);
 						player.sendMessage(Text.literal("§6§lПОБЕГ УДАЛСЯ! §fШтефанов помог пройти через тундру. Теперь ты свободен."), false);
 						overworld.playSound(null, player.getBlockPos(), SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundCategory.PLAYERS, 1.0f, 1.0f);

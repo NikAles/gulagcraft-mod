@@ -92,6 +92,8 @@ public class CampBuilder {
 
 		// 5. Рабочая зона 1: Угольный забой (запад)
 		buildCoalMine(world, new BlockPos(cx - 21, cy, cz - 3));
+		world.setBlockState(center.add(-11, 0, 6), Blocks.BARREL.getDefaultState(), 3);
+		placeSign(world, center.add(-11, 1, 6), "§8ПРИЁМ УГЛЯ", "8 УГЛЯ В РУКЕ", "ПКМ ПО БОЧКЕ", "+5 ТРУДОДНЕЙ");
 
 		// 6. Рабочая зона 2: Строительство железной дороги (восток)
 		buildRailwaySite(world, new BlockPos(cx + 7, cy, cz + 2));
@@ -255,7 +257,7 @@ public class CampBuilder {
 				world.setBlockState(origin.add(1, -1, dz), Blocks.DARK_OAK_PLANKS.getDefaultState(), 3);
 			}
 			for (int part = 0; part < 3; part++) {
-				world.setBlockState(origin.add(part, 0, dz), ModBlocks.RAIL_WORK.getDefaultState().with(RailWorkBlock.PART, part), 3);
+				world.setBlockState(origin.add(part, 0, dz), ModBlocks.RAIL_WORK.getDefaultState().with(RailWorkBlock.PART, part).with(RailWorkBlock.STEP, 4), 3);
 			}
 		}
 		BlockPos railChest = origin.add(-1, 0, 0);
@@ -265,9 +267,11 @@ public class CampBuilder {
 			chest.setStack(1, new ItemStack(ModItems.TRACK_HAMMER));
 			chest.setStack(2, new ItemStack(Items.BREAD, 2));
 			chest.setStack(3, new ItemStack(ModItems.TRACK_WRENCH));
+			chest.setStack(4, new ItemStack(Items.SPRUCE_PLANKS, 32));
+			chest.setStack(5, new ItemStack(Items.RAIL, 32));
 			chest.markDirty();
 		}
-		placeSign(world, origin.add(3, 0, 0), "§eЖЕЛЕЗНАЯ ДОРОГА", "РУКА → МОЛОТОК → КЛЮЧ", "ПКМ ПО УЧАСТКУ", "ИНСТРУМЕНТ В СУНДУКЕ");
+		placeSign(world, origin.add(3, 0, 0), "§eЖЕЛЕЗНАЯ ДОРОГА", "ДОСКИ → РЕЛЬСЫ", "МОЛОТОК → КЛЮЧ", "РАБОТА ВПЕРЕДИ ПУТИ");
 	}
 
 	private static void buildYardDetails(ServerWorld world, BlockPos c) {
