@@ -6,6 +6,8 @@ import com.gulagcraft.entity.ModEntities;
 import com.gulagcraft.item.ModItems;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
+import net.minecraft.block.BedBlock;
+import net.minecraft.block.enums.BedPart;
 import net.minecraft.block.entity.ChestBlockEntity;
 import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.item.Item;
@@ -15,6 +17,7 @@ import net.minecraft.server.world.ServerWorld;
 import net.minecraft.text.Text;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
+import net.minecraft.util.math.Direction;
 
 /** A persisted, one-section-at-a-time railway; never overwrite player structures. */
 public final class RailConstruction {
@@ -134,6 +137,12 @@ public final class RailConstruction {
 		}
 		world.setBlockState(corner.add(4, 0, 2), Blocks.CAMPFIRE.getDefaultState(), 3);
 		world.setBlockState(corner.add(3, 3, 3), Blocks.LANTERN.getDefaultState(), 3);
+		for (int x : new int[]{1, 3}) {
+			BlockPos foot = corner.add(x, 0, 4);
+			BlockState bed = Blocks.GRAY_BED.getDefaultState().with(BedBlock.FACING, Direction.SOUTH);
+			world.setBlockState(foot, bed.with(BedBlock.PART, BedPart.FOOT), 3);
+			world.setBlockState(foot.south(), bed.with(BedBlock.PART, BedPart.HEAD), 3);
+		}
 		MobEntity worker = ModEntities.PRISONER.create(world);
 		if (worker != null) { worker.refreshPositionAndAngles(corner.getX() + 2.5, corner.getY() + 1, corner.getZ() + 5.5, 0, 0); world.spawnEntity(worker); }
 		camp.outpostZ = z;

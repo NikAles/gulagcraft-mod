@@ -310,7 +310,7 @@ public class GulagCraftMod implements ModInitializer {
 				if (!urgent && world.random.nextInt(6) == 0) {
 					urgentRailWorkUntil = now + 600;
 					for (ServerPlayerEntity nearby : sp.getServer().getPlayerManager().getPlayerList()) {
-						if (nearby.getWorld() == world && nearby.getBlockPos().isWithinDistance(camp.campCenter, 35))
+						if (nearby.getWorld() == world && nearby.getBlockPos().isWithinDistance(sp.getBlockPos(), 35))
 							nearby.sendMessage(Text.literal("§c[БРИГАДИР] §fСрочный приказ! 30 секунд чиним путь: за каждый участок +3 трудодня."), false);
 					}
 				}
@@ -417,7 +417,8 @@ public class GulagCraftMod implements ModInitializer {
 				// Если отбой ночью, а игрок гуляет по двору далеко от барака
 				if (!player.isCreative() && !player.isSpectator() && insideCamp && phase.sleepTime && !player.isSleeping()) {
 					if (overworld.getTime() % 200 == 0) {
-						BlockPos barrackPos = campState.campCenter.add(-15, 0, -17);
+						BlockPos barrackPos = campState.outpostZ != 0 && player.getBlockPos().isWithinDistance(workBase, 30)
+								? workBase : campState.campCenter.add(-15, 0, -17);
 						if (!player.getBlockPos().isWithinDistance(barrackPos, 9)) {
 							player.sendMessage(Text.literal("§4[Надзиратель] §fОтбой, скотина! Быстро на нары в барак!"), true);
 						}
