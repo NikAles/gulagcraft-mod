@@ -71,8 +71,12 @@ public final class RailConstruction {
 			BlockPos p = start.add(i, 0, 0);
 			if (!loaded(world, p)) return;
 			BlockState state = world.getBlockState(p);
-			if (!state.isAir() && !state.isOf(Blocks.SNOW) && !state.isOf(Blocks.SNOW_BLOCK) && !state.isOf(ModBlocks.RAIL_WORK)) return;
-			if (!canSupport(world, p.down())) return;
+			if (!state.isAir() && !state.isOf(Blocks.SNOW) && !state.isOf(Blocks.SNOW_BLOCK) && !state.isOf(ModBlocks.RAIL_WORK)) {
+				warn(world, start, "§eБригада не может продолжить путь: убери препятствие перед рельсами."); return;
+			}
+			if (!canSupport(world, p.down())) {
+				warn(world, start, "§eПодготовь основание под следующий участок пути."); return;
+			}
 			if (!world.getOtherEntities(null, new Box(p), e -> e.isAlive()).isEmpty()) return;
 		}
 		for (int i = 0; i < 3; i++) {
@@ -82,6 +86,12 @@ public final class RailConstruction {
 			BlockState wanted = ModBlocks.RAIL_WORK.getDefaultState().with(RailWorkBlock.PART, i).with(RailWorkBlock.STEP, step);
 			if (!current.equals(wanted)) world.setBlockState(p, wanted, 3);
 		}
+	}
+
+	private static void warn(ServerWorld world, BlockPos pos, String message) {
+		if (world.getTime() % 200 != 0) return;
+		for (var player : world.getPlayers()) if (player.getBlockPos().isWithinDistance(pos, 12))
+			player.sendMessage(Text.literal(message), true);
 	}
 
 	private static boolean canSupport(ServerWorld world, BlockPos ground) {
