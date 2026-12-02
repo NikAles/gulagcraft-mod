@@ -15,6 +15,18 @@ public class ModBlocks {
 			new PropagandaSpeakerBlock(AbstractBlock.Settings.copy(Blocks.IRON_BLOCK).strength(2.0f))
 	);
 
+	public static final Block MONUMENT_BLOCK = Registry.register(
+			Registries.BLOCK,
+			Identifier.of(GulagCraftMod.MOD_ID, "monument_block"),
+			new MonumentBlock(AbstractBlock.Settings.copy(Blocks.STONE).strength(2.5f))
+	);
+
+	public static final Block BARBED_WIRE = Registry.register(
+			Registries.BLOCK,
+			Identifier.of(GulagCraftMod.MOD_ID, "barbed_wire"),
+			new BarbedWireBlock(AbstractBlock.Settings.copy(Blocks.COBWEB).noCollision().nonOpaque().strength(3.0f))
+	);
+
 	public static void initialize() {
 	}
 }

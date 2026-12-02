@@ -2,12 +2,16 @@ package com.gulagcraft;
 
 import com.gulagcraft.block.ModBlocks;
 import com.gulagcraft.entity.ModEntities;
+import com.gulagcraft.item.LeafletItem;
 import com.gulagcraft.item.ModItems;
+import com.gulagcraft.network.OpenLeafletPayload;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerChunkEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.fabricmc.fabric.api.itemgroup.v1.FabricItemGroup;
+import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
+import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.block.entity.SignBlockEntity;
 import net.minecraft.block.entity.SignText;
@@ -19,6 +23,7 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.registry.Registries;
 import net.minecraft.registry.Registry;
 import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.server.world.ServerWorld;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
@@ -48,14 +53,25 @@ public class GulagCraftMod implements ModInitializer {
 					.entries((context, entries) -> {
 						entries.add(ModItems.GULAG_PICKAXE);
 						entries.add(ModItems.GUARD_BATON);
+						entries.add(ModItems.HANDCUFFS);
+						entries.add(ModItems.USHANKA_HAT);
+						entries.add(ModItems.PRISON_ROBE);
 						entries.add(ModItems.BALANDA);
 						entries.add(ModItems.CHIFIR);
 						entries.add(ModItems.SOVIET_ICE_CREAM);
+						entries.add(ModItems.DOCTOR_SAUSAGE);
+						entries.add(ModItems.CANNED_SPRATS);
+						entries.add(ModItems.VODKA_BOTTLE);
+						entries.add(ModItems.BELOMOR_PACK);
 						entries.add(ModItems.FOOD_COUPON);
+						entries.add(ModItems.SOVIET_RADIO);
+						entries.add(ModItems.RED_STAR_MEDAL);
 						entries.add(ModItems.VORKUTA_TICKET);
 						entries.add(ModItems.COLLECTIVIZATION_DECREE);
 						entries.add(ModItems.LEAFLET);
 						entries.add(ModItems.PROPAGANDA_SPEAKER);
+						entries.add(ModItems.MONUMENT_BLOCK);
+						entries.add(ModItems.BARBED_WIRE);
 						entries.add(ModItems.SHTEFANOV_SPAWN_EGG);
 					})
 					.build()
@@ -63,6 +79,8 @@ public class GulagCraftMod implements ModInitializer {
 
 	@Override
 	public void onInitialize() {
+		PayloadTypeRegistry.playS2C().register(OpenLeafletPayload.ID, OpenLeafletPayload.CODEC);
+
 		ModBlocks.initialize();
 		ModItems.initialize();
 		ModEntities.initialize();
@@ -74,28 +92,48 @@ public class GulagCraftMod implements ModInitializer {
 		// Генерация случайных агитационных стендов с баннерами и табличками при загрузке чанков
 		ServerChunkEvents.CHUNK_LOAD.register((world, chunk) -> {
 			if (world.getRegistryKey() != World.OVERWORLD) return;
-			if (world.random.nextInt(12) != 0) return;
+			if (world.random.nextInt(14) != 0) return;
 
 			int x = chunk.getPos().getStartX() + 4 + world.random.nextInt(8);
 			int z = chunk.getPos().getStartZ() + 4 + world.random.nextInt(8);
 
 			world.getServer().execute(() -> {
+				if (!world.isChunkLoaded(x >> 4, z >> 4)) return;
 				int y = world.getTopY(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES, x, z);
-				if (y <= world.getBottomY() + 1) return;
+				if (y <= world.getBottomY() + 2) return;
 
-				BlockPos base = new BlockPos(x, y, z);
-				if (!world.getBlockState(base.down()).isSolidBlock(world, base.down())) return;
-				if (!world.getBlockState(base).isAir()) return;
+				BlockPos center = new BlockPos(x, y, z);
+				if (!world.getBlockState(center.down()).isSolidBlock(world, center.down())) return;
+				if (!world.getBlockState(center).isAir()) return;
 
-				// Платформа из красной шерсти, столб с баннером, факел и табличка
-				world.setBlockState(base.down(), Blocks.RED_WOOL.getDefaultState(), 3);
-				world.setBlockState(base, Blocks.OAK_FENCE.getDefaultState(), 3);
-				world.setBlockState(base.up(), Blocks.OAK_FENCE.getDefaultState(), 3);
-				world.setBlockState(base.up(2), Blocks.RED_BANNER.getDefaultState(), 3);
+				// Проверяем, чтобы не заспавнить повторно в том же месте
+				if (world.getBlockState(center.down()).isOf(Blocks.RED_WOOL)) return;
 
-				BlockPos signPos = base.east();
+				// Платформа 3x3
+				for (int ox = -1; ox <= 1; ox++) {
+					for (int oz = -1; oz <= 1; oz++) {
+						BlockPos p = center.add(ox, -1, oz);
+						if (world.getBlockState(p).isSolidBlock(world, p)) {
+							world.setBlockState(p, (ox == 0 && oz == 0) ? Blocks.RED_WOOL.getDefaultState() : Blocks.COBBLESTONE.getDefaultState(), 3);
+						}
+					}
+				}
+
+				// Два столба с флагами (красный и синий/белый) и факелом
+				world.setBlockState(center, Blocks.OAK_FENCE.getDefaultState(), 3);
+				world.setBlockState(center.up(), Blocks.OAK_FENCE.getDefaultState(), 3);
+				world.setBlockState(center.up(2), Blocks.RED_BANNER.getDefaultState(), 3);
+
+				BlockPos westPole = center.west();
+				if (world.getBlockState(westPole).isAir()) {
+					world.setBlockState(westPole, Blocks.OAK_FENCE.getDefaultState(), 3);
+					world.setBlockState(westPole.up(), Blocks.TORCH.getDefaultState(), 3);
+				}
+
+				BlockPos signPos = center.east();
 				if (world.getBlockState(signPos).isAir() && world.getBlockState(signPos.down()).isSolidBlock(world, signPos.down())) {
-					world.setBlockState(signPos, Blocks.OAK_SIGN.getDefaultState(), 3);
+					BlockState signState = Blocks.OAK_SIGN.getDefaultState();
+					world.setBlockState(signPos, signState, 3);
 					if (world.getBlockEntity(signPos) instanceof SignBlockEntity sign) {
 						SignText text = new SignText()
 								.withMessage(0, Text.literal("§4ПОДПИШИ"))
@@ -104,6 +142,7 @@ public class GulagCraftMod implements ModInitializer {
 								.withMessage(3, Text.literal("СВОИМ!"));
 						sign.setText(text, true);
 						sign.markDirty();
+						world.updateListeners(signPos, signState, signState, 3);
 					}
 				}
 			});
@@ -126,17 +165,28 @@ public class GulagCraftMod implements ModInitializer {
 				}
 			}
 
-			// Раз в 15 секунд (300 тиков) с неба падает пропагандистская листовка рядом с игроком
+			// 3 раза в минуту (каждые 400 тиков = 20 секунд) с неба падает листовка на случайном прогруженном чанке
 			if (!players.isEmpty()) {
 				leafletTickCounter++;
-				if (leafletTickCounter >= 300) {
+				if (leafletTickCounter >= 400) {
 					leafletTickCounter = 0;
 					ServerPlayerEntity target = players.get(server.getOverworld().random.nextInt(players.size()));
-					double dropX = target.getX() + (target.getRandom().nextDouble() - 0.5) * 10.0;
-					double dropZ = target.getZ() + (target.getRandom().nextDouble() - 0.5) * 10.0;
-					double dropY = target.getY() + 18.0;
-					ItemEntity drop = new ItemEntity(target.getWorld(), dropX, dropY, dropZ, new ItemStack(ModItems.LEAFLET));
-					target.getWorld().spawnEntity(drop);
+					ServerWorld world = target.getServerWorld();
+					int chunkOffsetX = world.random.nextInt(7) - 3;
+					int chunkOffsetZ = world.random.nextInt(7) - 3;
+					int chunkX = (target.getBlockX() >> 4) + chunkOffsetX;
+					int chunkZ = (target.getBlockZ() >> 4) + chunkOffsetZ;
+
+					if (world.isChunkLoaded(chunkX, chunkZ)) {
+						int dropX = (chunkX << 4) + world.random.nextInt(16);
+						int dropZ = (chunkZ << 4) + world.random.nextInt(16);
+						int surfaceY = world.getTopY(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES, dropX, dropZ);
+						double dropY = Math.max(surfaceY + 24.0, target.getY() + 20.0);
+
+						ItemStack leafletStack = LeafletItem.createWithRandomText(world.random);
+						ItemEntity drop = new ItemEntity(world, dropX + 0.5, dropY, dropZ + 0.5, leafletStack);
+						world.spawnEntity(drop);
+					}
 				}
 			}
 		});
