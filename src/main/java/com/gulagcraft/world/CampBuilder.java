@@ -175,6 +175,10 @@ public class CampBuilder {
 		}
 		world.setBlockState(base.add(0, 8, 0), Blocks.GLOWSTONE.getDefaultState(), 3);
 		world.setBlockState(base.add(1, 8, 1), ModBlocks.PROPAGANDA_SPEAKER.getDefaultState(), 3);
+		for (int x : new int[]{-1, 1}) for (int z : new int[]{-1, 1}) {
+			for (int y = 8; y < 10; y++) world.setBlockState(base.add(x, y, z), Blocks.SPRUCE_FENCE.getDefaultState(), 3);
+		}
+		world.setBlockState(base.add(0, 8, -1), Blocks.LANTERN.getDefaultState(), 3);
 	}
 
 	private static void buildBarracks(ServerWorld world, BlockPos origin) {
@@ -210,6 +214,11 @@ public class CampBuilder {
 		}
 		world.setBlockState(origin.add(6, 0, 1), Blocks.CAULDRON.getDefaultState(), 3);
 		world.setBlockState(origin.add(7, 0, 1), Blocks.CRAFTING_TABLE.getDefaultState(), 3);
+		// Structural posts and sparse communal belongings.
+		for (int x : new int[]{1, 11}) for (int z : new int[]{1, 4, 7})
+			for (int y = 0; y <= 3; y++) world.setBlockState(origin.add(x, y, z), Blocks.STRIPPED_SPRUCE_LOG.getDefaultState(), 3);
+		world.setBlockState(origin.add(6, 0, 3), Blocks.BARREL.getDefaultState(), 3);
+		world.setBlockState(origin.add(6, 0, 5), Blocks.SPRUCE_SLAB.getDefaultState(), 3);
 
 		// Сундук с начальным инвентарём каторжника
 		BlockPos chestPos = origin.add(5, 0, 1);
@@ -317,6 +326,19 @@ public class CampBuilder {
 		for (int y = 4; y <= 8; y++) world.setBlockState(c.add(-12, y, -20), Blocks.COBBLESTONE.getDefaultState(), 3);
 		for (int x = -7; x <= 6; x++) for (int z = -9; z <= -7; z++)
 			world.setBlockState(c.add(x, -1, z), Blocks.GRAVEL.getDefaultState(), 3);
+		// A pitched shop roof and service area give each building a silhouette.
+		for (int x = 8; x <= 20; x++) for (int z = -22; z <= -12; z++) {
+			int rise = Math.max(0, 2 - Math.abs(z + 17) / 2);
+			world.setBlockState(c.add(x, 4 + rise, z), Blocks.SPRUCE_SLAB.getDefaultState(), 3);
+		}
+		for (int x : new int[]{-5, 5}) {
+			world.setBlockState(c.add(x, 0, -11), Blocks.SPRUCE_FENCE.getDefaultState(), 3);
+			world.setBlockState(c.add(x, 1, -11), Blocks.LANTERN.getDefaultState(), 3);
+		}
+		world.setBlockState(c.add(-5, 0, 9), Blocks.BARREL.getDefaultState(), 3);
+		world.setBlockState(c.add(-4, 0, 9), Blocks.SPRUCE_SLAB.getDefaultState(), 3);
+		world.setBlockState(c.add(-3, 0, 9), Blocks.SPRUCE_SLAB.getDefaultState(), 3);
+		world.setBlockState(c.add(4, 0, -11), Blocks.CAULDRON.getDefaultState(), 3);
 	}
 
 	private static void placeBed(ServerWorld world, BlockPos footPos, Direction facing) {

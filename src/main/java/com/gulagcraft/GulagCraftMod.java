@@ -332,6 +332,11 @@ public class GulagCraftMod implements ModInitializer {
 				if (pieceState.isOf(ModBlocks.RAIL_WORK)) world.setBlockState(piece, pieceState.with(RailWorkBlock.STEP, next), 3);
 			}
 			sp.swingHand(Hand.MAIN_HAND, true);
+			if (camp.storyStage == 2 && relative.getZ() > camp.storyLastRailZ) {
+				camp.storyLastRailZ = relative.getZ();
+				camp.storyRailWork++;
+				camp.markDirty();
+			}
 			world.playSound(null, pos, step == 0 ? SoundEvents.BLOCK_WOOD_PLACE : SoundEvents.BLOCK_ANVIL_LAND, SoundCategory.BLOCKS, 0.45f, step == 4 ? 1.6f : 1.1f);
 			((ServerWorld) world).spawnParticles(ParticleTypes.CRIT, pos.getX() + 0.5, pos.getY() + 0.4, pos.getZ() + 0.5, 5, 0.3, 0.1, 0.3, 0.04);
 			IDLE_TICKS.put(sp.getUuid(), 0);
@@ -788,62 +793,75 @@ public class GulagCraftMod implements ModInitializer {
 	}
 
 	private static void handleShtefanovQuest(ServerPlayerEntity player) {
-		ServerWorld overworld = player.getServer().getOverworld();
-		GulagCampState state = GulagCampState.getServerState(overworld);
-		int stage = state.getQuestStage(player.getUuid());
-
-		switch (stage) {
-			case 0 -> {
-				if (consumeItems(player, ModItems.LEAFLET, 3)) {
-					giveLaborDays(player, 5);
-					player.getInventory().offerOrDrop(new ItemStack(ModItems.SOVIET_RADIO));
-					state.setQuestStage(player.getUuid(), 1);
-					overworld.playSound(null, player.getBlockPos(), SoundEvents.ENTITY_PLAYER_LEVELUP, SoundCategory.PLAYERS, 1.0f, 1.0f);
-					ServerPlayNetworking.send(player, new ShtefanovResultPayload(1, "§aПринято! Держи +5 Трудодней и Радиоточку. Следующая цель: добудь 12 кусков Угля в забое!"));
-				} else {
-					ServerPlayNetworking.send(player, new ShtefanovResultPayload(0, "§cНужно 3 Листовки с неба (сейчас у тебя меньше). Подбирай те, что падают во дворе!"));
-				}
-			}
-			case 1 -> {
-				if (consumeItems(player, Items.COAL, 12)) {
-					giveLaborDays(player, 8);
-					player.getInventory().offerOrDrop(new ItemStack(ModItems.DOCTOR_SAUSAGE));
-					state.setQuestStage(player.getUuid(), 2);
-					overworld.playSound(null, player.getBlockPos(), SoundEvents.ENTITY_PLAYER_LEVELUP, SoundCategory.PLAYERS, 1.0f, 1.0f);
-					ServerPlayNetworking.send(player, new ShtefanovResultPayload(2, "§aОтлично! +8 трудодней и колбаса. Принеси пачку «Беломора» и банку шпрот из лавки."));
-				} else {
-					ServerPlayNetworking.send(player, new ShtefanovResultPayload(1, "§cПока не хватает! Принеси 12 кусков обычного Угля из забоя."));
-				}
-			}
-			case 2 -> {
-				boolean hasBelomor = consumeItems(player, ModItems.BELOMOR_PACK, 1);
-				if (hasBelomor && consumeItems(player, ModItems.CANNED_SPRATS, 1)) {
-					giveLaborDays(player, 12);
-					player.getInventory().offerOrDrop(new ItemStack(ModItems.RED_STAR_MEDAL));
-					state.setQuestStage(player.getUuid(), 3);
-					overworld.playSound(null, player.getBlockPos(), SoundEvents.ENTITY_PLAYER_LEVELUP, SoundCategory.PLAYERS, 1.0f, 1.0f);
-					ServerPlayNetworking.send(player, new ShtefanovResultPayload(3, "§aДежурный отвлечён. Для дороги через тундру принеси 8 угля и 2 баланды."));
-				} else {
-					if (hasBelomor) player.getInventory().offerOrDrop(new ItemStack(ModItems.BELOMOR_PACK));
-					ServerPlayNetworking.send(player, new ShtefanovResultPayload(2, "§cНужны пачка «Беломора» и банка шпрот."));
-				}
-			}
-			case 3 -> {
-				boolean hasTicket = consumeItems(player, ModItems.BALANDA, 2);
-				if (hasTicket && consumeItems(player, Items.COAL, 8)) {
-					giveLaborDays(player, 20);
-					player.getInventory().offerOrDrop(new ItemStack(Items.BREAD, 4));
-					state.setQuestStage(player.getUuid(), 4);
-					overworld.playSound(null, player.getBlockPos(), SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundCategory.PLAYERS, 1.2f, 1.0f);
-					ServerPlayNetworking.send(player, new ShtefanovResultPayload(4, "§eПлан готов. Иди за пределы лагеря на 110 блоков. Холод ослаблен, но торопись!"));
-				} else {
-					if (hasTicket) player.getInventory().offerOrDrop(new ItemStack(ModItems.BALANDA, 2));
-					ServerPlayNetworking.send(player, new ShtefanovResultPayload(3, "§cНужны 2 баланды и 8 кусков угля."));
-				}
-			}
-			case 4 -> ServerPlayNetworking.send(player, new ShtefanovResultPayload(4, "§eПора уходить: пройди 110 блоков от лагеря. Не останавливайся в метели."));
-			default -> ServerPlayNetworking.send(player, new ShtefanovResultPayload(5, "§aТы выбрался. Береги себя."));
+		ServerWorld world = player.getServerWorld();
+		GulagCampState camp = GulagCampState.getServerState(player.getServer().getOverworld());
+		if (camp.storyStage >= 6 && camp.getQuestStage(player.getUuid()) >= 5) {
+			ServerPlayNetworking.send(player, new ShtefanovResultPayload(7, "§aТы выбрался. Береги тех, кто остался."));
+			return;
 		}
+		List<ServerPlayerEntity> group = world.getPlayers().stream()
+				.filter(p -> !p.isSpectator() && p.squaredDistanceTo(player) <= 144).toList();
+		int stage = camp.storyStage;
+		boolean done = switch (stage) {
+			case 0 -> takeShared(group, ModItems.LEAFLET, 4, null, 0);
+			case 1 -> takeShared(group, Items.COAL, 20, null, 0);
+			case 2 -> camp.storyRailWork >= 8;
+			case 3 -> takeShared(group, ModItems.BELOMOR_PACK, 2, ModItems.CANNED_SPRATS, 2);
+			case 4 -> camp.railFront >= 42;
+			case 5 -> takeShared(group, Items.COAL, 16, ModItems.BALANDA, 4);
+			default -> false;
+		};
+		if (stage == 6) {
+			for (ServerPlayerEntity member : group) if (camp.getQuestStage(member.getUuid()) < 4) camp.setQuestStage(member.getUuid(), 4);
+			ServerPlayNetworking.send(player, new ShtefanovResultPayload(6, "§eПлан готов. Каждый из вас должен уйти за границу холода. Возвращайтесь друг за другом."));
+			return;
+		}
+		if (!done) {
+			String message = switch (stage) {
+				case 0 -> "§eПринесите вместе четыре листовки. На них можно спрятать схему караула.";
+				case 1 -> "§eНужно 20 угля. Пусть один добывает, другой укрепляет забой; сдайте рядом со мной.";
+				case 2 -> "§eПомогите бригаде на восьми участках пути: готово " + Math.min(8, camp.storyRailWork) + "/8.";
+				case 3 -> "§eНужны две пачки «Беломора» и две банки шпрот. Их можно распределить между собой.";
+				case 4 -> "§eПродвиньте железную дорогу до передовой базы. Сейчас " + Math.max(0, camp.railFront - 18) + "/24 участков.";
+				case 5 -> "§eДля побега принесите вместе 16 угля и четыре баланды.";
+				default -> "§7Поговорите со мной ещё раз.";
+			};
+			ServerPlayNetworking.send(player, new ShtefanovResultPayload(stage, message));
+			return;
+		}
+		camp.storyStage = stage + 1;
+		if (camp.storyStage == 2) { camp.storyRailWork = 0; camp.storyLastRailZ = -1; }
+		camp.markDirty();
+		if (camp.storyStage == 6) for (ServerPlayerEntity member : group) if (camp.getQuestStage(member.getUuid()) < 4) camp.setQuestStage(member.getUuid(), 4);
+		for (ServerPlayerEntity member : group) {
+			giveLaborDays(member, 4);
+			member.sendMessage(Text.literal("§b[Штефанов] §fМы сделали ещё один шаг. Только тихо. У каждого +4 трудодня."), false);
+		}
+		String next = switch (camp.storyStage) {
+			case 1 -> "§eСхема готова. Теперь нужен уголь: принесите вместе 20 кусков.";
+			case 2 -> "§eТопливо есть. Помогите бригаде на восьми участках — это наш повод быть у края лагеря.";
+			case 3 -> "§eПуть отвлёк охрану. Достаньте две пачки «Беломора» и две банки шпрот.";
+			case 4 -> "§eДежурный согласен отвернуться. Продвиньте путь до передовой базы: 24 новых участка.";
+			case 5 -> "§eМаршрут известен. Соберите 16 угля и четыре баланды на дорогу.";
+			default -> "§eВсё готово. Каждый должен уйти за границу холода; держитесь вместе.";
+		};
+		for (ServerPlayerEntity member : group) ServerPlayNetworking.send(member, new ShtefanovResultPayload(camp.storyStage, next));
+	}
+
+	/** Check the entire contribution before removing anything, then take from nearby players. */
+	private static boolean takeShared(List<ServerPlayerEntity> group, Item first, int firstCount, Item second, int secondCount) {
+		int a = 0, b = 0;
+		for (ServerPlayerEntity player : group) for (ItemStack stack : player.getInventory().main) {
+			if (stack.isOf(first)) a += stack.getCount();
+			if (second != null && stack.isOf(second)) b += stack.getCount();
+		}
+		if (a < firstCount || b < secondCount) return false;
+		int leftA = firstCount, leftB = secondCount;
+		for (ServerPlayerEntity player : group) for (ItemStack stack : player.getInventory().main) {
+			if (stack.isOf(first) && leftA > 0) { int n = Math.min(leftA, stack.getCount()); stack.decrement(n); leftA -= n; }
+			if (second != null && stack.isOf(second) && leftB > 0) { int n = Math.min(leftB, stack.getCount()); stack.decrement(n); leftB -= n; }
+		}
+		return true;
 	}
 
 	private static void handleCasinoSpin(ServerPlayerEntity player, BlockPos pos) {

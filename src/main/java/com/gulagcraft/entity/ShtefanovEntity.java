@@ -51,7 +51,9 @@ public class ShtefanovEntity extends PathAwareEntity {
 	@Override
 	protected ActionResult interactMob(PlayerEntity player, Hand hand) {
 		if (!this.getWorld().isClient && hand == Hand.MAIN_HAND && player instanceof ServerPlayerEntity sp) {
-			int stage = GulagCampState.getServerState(sp.getServer().getOverworld()).getQuestStage(sp.getUuid());
+			GulagCampState camp = GulagCampState.getServerState(sp.getServer().getOverworld());
+			int stage = camp.storyStage >= 6 && camp.getQuestStage(sp.getUuid()) >= 5 ? 7 : camp.storyStage;
+			if (stage == 6 && camp.getQuestStage(sp.getUuid()) < 4) camp.setQuestStage(sp.getUuid(), 4);
 			ServerPlayNetworking.send(sp, new OpenShtefanovPayload(stage));
 			return ActionResult.SUCCESS;
 		}

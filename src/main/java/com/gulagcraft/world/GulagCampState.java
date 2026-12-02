@@ -26,6 +26,9 @@ public class GulagCampState extends PersistentState {
 	public int railSchema = 0;
 	public boolean nailSuppliesSeeded = false;
 	public int mineStrain = 0;
+	public int storyStage = 0;
+	public int storyRailWork = 0;
+	public int storyLastRailZ = -1;
 	public BlockPos campCenter = BlockPos.ORIGIN;
 	public final Map<UUID, Integer> questStages = new HashMap<>();
 	public final Map<BlockPos, Long> coalRegrowth = new HashMap<>();
@@ -44,6 +47,9 @@ public class GulagCampState extends PersistentState {
 		state.railSchema = nbt.getInt("RailSchema");
 		state.nailSuppliesSeeded = nbt.getBoolean("NailSuppliesSeeded");
 		state.mineStrain = nbt.getInt("MineStrain");
+		state.storyStage = nbt.getInt("StoryStage");
+		state.storyRailWork = nbt.getInt("StoryRailWork");
+		state.storyLastRailZ = nbt.contains("StoryLastRailZ") ? nbt.getInt("StoryLastRailZ") : -1;
 		state.campCenter = new BlockPos(nbt.getInt("CampX"), nbt.getInt("CampY"), nbt.getInt("CampZ"));
 		NbtCompound q = nbt.getCompound("Quests");
 		for (String key : q.getKeys()) {
@@ -73,6 +79,9 @@ public class GulagCampState extends PersistentState {
 		nbt.putInt("RailSchema", railSchema);
 		nbt.putBoolean("NailSuppliesSeeded", nailSuppliesSeeded);
 		nbt.putInt("MineStrain", mineStrain);
+		nbt.putInt("StoryStage", storyStage);
+		nbt.putInt("StoryRailWork", storyRailWork);
+		nbt.putInt("StoryLastRailZ", storyLastRailZ);
 		nbt.putInt("CampX", campCenter.getX());
 		nbt.putInt("CampY", campCenter.getY());
 		nbt.putInt("CampZ", campCenter.getZ());

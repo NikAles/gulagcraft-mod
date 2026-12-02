@@ -148,7 +148,7 @@ public class GulagCraftClient implements ClientModInitializer {
 
 			// 3. Тяжёлые металлические звуки и звуки работающего завода вдалеке
 			factorySoundTimer++;
-			if (factorySoundTimer >= 120 + rand.nextInt(90)) {
+			if (factorySoundTimer >= 220 + rand.nextInt(160)) {
 				factorySoundTimer = 0;
 				double angle = rand.nextDouble() * Math.PI * 2.0;
 				double dist = 14.0 + rand.nextDouble() * 12.0;
@@ -170,15 +170,15 @@ public class GulagCraftClient implements ClientModInitializer {
 			}
 
 			droneSoundTimer++;
-			if (droneSoundTimer >= 100) {
+			if (droneSoundTimer >= 260 + rand.nextInt(120)) {
 				droneSoundTimer = 0;
 				double angle = rand.nextDouble() * Math.PI * 2.0;
 				double sx = client.player.getX() + Math.cos(angle) * 12.0;
 				double sz = client.player.getZ() + Math.sin(angle) * 12.0;
 				SoundEvent ambient = rand.nextBoolean()
-						? SoundEvents.BLOCK_BEACON_AMBIENT
+						? SoundEvents.AMBIENT_CAVE.value()
 						: SoundEvents.AMBIENT_BASALT_DELTAS_MOOD.value();
-				client.world.playSound(sx, client.player.getY(), sz, ambient, SoundCategory.AMBIENT, 0.55f, 0.28f, true);
+				client.world.playSound(sx, client.player.getY(), sz, ambient, SoundCategory.AMBIENT, 0.45f, 0.5f, true);
 			}
 
 			// 4. Проверка взгляда на солнце/луну Сталина (не сквозь блоки)
