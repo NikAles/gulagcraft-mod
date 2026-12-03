@@ -42,9 +42,9 @@ import net.minecraft.util.Identifier;
 import net.minecraft.util.math.Vec3d;
 
 public class GulagCraftClient implements ClientModInitializer {
-	private static final Identifier SHTEFANOV_TEX = Identifier.of(GulagCraftMod.MOD_ID, "textures/entity/shtefanov.png");
-	private static final Identifier PRISONER_TEX = Identifier.of(GulagCraftMod.MOD_ID, "textures/entity/prisoner.png");
-	private static final Identifier VENDOR_TEX = Identifier.of(GulagCraftMod.MOD_ID, "textures/entity/camp_vendor.png");
+	private static final Identifier SHTEFANOV_TEX = Identifier.of(GulagCraftMod.MOD_ID, "textures/entity/shtefanov_sculpt.png");
+	private static final Identifier PRISONER_TEX = Identifier.of(GulagCraftMod.MOD_ID, "textures/entity/prisoner_sculpt.png");
+	private static final Identifier VENDOR_TEX = Identifier.of(GulagCraftMod.MOD_ID, "textures/entity/camp_vendor_sculpt.png");
 
 	private static boolean lookingAtStalin = false;
 	private static boolean wasLookingAtStalin = false;

@@ -5,16 +5,15 @@ import com.gulagcraft.entity.WardenGuardEntity;
 import net.minecraft.client.render.entity.EntityRendererFactory;
 import net.minecraft.client.render.entity.MobEntityRenderer;
 import net.minecraft.client.render.entity.feature.HeldItemFeatureRenderer;
-import net.minecraft.client.render.entity.model.EntityModelLayers;
-import net.minecraft.client.render.entity.model.PlayerEntityModel;
+import net.minecraft.client.render.entity.model.BipedEntityModel;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.util.Identifier;
 
-public class WardenGuardRenderer extends MobEntityRenderer<WardenGuardEntity, PlayerEntityModel<WardenGuardEntity>> {
-	private static final Identifier TEXTURE = Identifier.of(GulagCraftMod.MOD_ID, "textures/entity/warden_guard.png");
+public class WardenGuardRenderer extends MobEntityRenderer<WardenGuardEntity, BipedEntityModel<WardenGuardEntity>> {
+	private static final Identifier TEXTURE = Identifier.of(GulagCraftMod.MOD_ID, "textures/entity/warden_guard_sculpt.png");
 
 	public WardenGuardRenderer(EntityRendererFactory.Context ctx) {
-		super(ctx, new PlayerEntityModel<>(ctx.getPart(CampNpcModels.GUARD), false), 1.3f);
+		super(ctx, new BipedEntityModel<>(ctx.getPart(CampNpcModels.GUARD)), 1.3f);
 		this.addFeature(new HeldItemFeatureRenderer<>(this, ctx.getHeldItemRenderer()));
 	}
 
