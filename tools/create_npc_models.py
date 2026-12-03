@@ -107,7 +107,7 @@ def design(role):
 def uv(mat):
     if mat == 'portrait': return (0,0)
     idx = SWATCHES.index(mat)
-    return (64 + idx%6*32, 64 + idx//6*32)
+    return (idx%6*42, 64 + idx//6*32)
 
 def export_game():
     from PIL import Image
@@ -148,7 +148,7 @@ def export_game():
         for mat,color in zip(SWATCHES,PALETTES[i]):
             u,v = uv(mat)
             rgb = bytes.fromhex(color)
-            for x in range(32):
+            for x in range(42):
                 for y in range(32):
                     wear = rng.choice((-9,-5,-3,0,1,3,5,9)) + (3 if y%4==0 else 0)
                     canvas.putpixel((u+x,v+y),(*[max(0,min(255,c+wear)) for c in rgb],255))
