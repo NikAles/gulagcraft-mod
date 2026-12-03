@@ -507,7 +507,8 @@ public class GulagCraftMod implements ModInitializer {
 					List<ServerPlayerEntity> local = players.stream().filter(p -> p.getWorld() == overworld).toList();
 					if (!local.isEmpty()) {
 						ServerPlayerEntity listener = local.get(overworld.random.nextInt(local.size()));
-						overworld.playSound(null, listener.getBlockPos(), ModSounds.CAMP_WIND, SoundCategory.AMBIENT, 5.0f, 1.0f);
+						// Broad radius keeps the long recording audible while players move.
+						overworld.playSound(null, listener.getBlockPos(), ModSounds.CAMP_WIND, SoundCategory.AMBIENT, 32.0f, 1.0f);
 					}
 				}
 				// 1. Листовки с неба (каждые 6 секунд)

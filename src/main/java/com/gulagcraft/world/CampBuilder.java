@@ -297,6 +297,9 @@ public class CampBuilder {
 		world.setBlockState(origin.add(-4, 0, 0), ModBlocks.SLEEPER_CRATE.getDefaultState(), 3);
 		world.setBlockState(origin.add(-3, 0, 0), ModBlocks.RAIL_CRATE.getDefaultState(), 3);
 		world.setBlockState(origin.add(-2, 0, 0), ModBlocks.FASTENER_CRATE.getDefaultState(), 3);
+		placeSign(world, origin.add(-4, 1, 0), "§eШПАЛЫ", "ПКМ: ВЗЯТЬ", "SHIFT+ПКМ:", "ИНСТРУМЕНТЫ");
+		placeSign(world, origin.add(-3, 1, 0), "§eРЕЛЬСЫ", "ПКМ: ВЗЯТЬ", "ПО ОДНОМУ", "");
+		placeSign(world, origin.add(-2, 1, 0), "§eКРЕПЛЕНИЯ", "ПКМ: ВЗЯТЬ", "ДЛЯ ПУТИ", "");
 		if (world.getBlockEntity(railChest) instanceof ChestBlockEntity chest) {
 			chest.setStack(0, new ItemStack(Items.IRON_PICKAXE));
 			chest.setStack(1, new ItemStack(ModItems.TRACK_HAMMER));
