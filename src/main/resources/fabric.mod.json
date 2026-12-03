@@ -2,7 +2,7 @@
 	"schemaVersion": 1,
 	"id": "gulagcraft",
 	"version": "${version}",
-	"name": "GulagCraft",
+	"name": "mod_111_aleks",
 	"description": "Симулятор каторги, коллективизации и сурового неба.",
 	"authors": [
 		"Me!"
