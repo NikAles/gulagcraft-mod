@@ -510,10 +510,11 @@ public class GulagCraftMod implements ModInitializer {
 				}
 			}
 
-			// В Сибири всегда идёт тихий снег
-			if (!overworld.isRaining()) {
-				overworld.setWeather(0, 6000, true, false);
-			}
+			// Open a window in the cloud cover from dinner to the end of the first night watch.
+			long clock = Math.floorMod(overworld.getTimeOfDay(), 24000);
+			boolean clearNight = campState.campBuilt && clock >= 13000 && clock < 18300;
+			if (clearNight && overworld.isRaining()) overworld.setWeather(5400, 0, false, false);
+			else if (!clearNight && !overworld.isRaining()) overworld.setWeather(0, 6000, true, false);
 
 			if (!players.isEmpty()) {
 				if (++windCounter >= 1800) {

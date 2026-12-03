@@ -3,10 +3,10 @@ package com.gulagcraft.util;
 public class GulagSchedule {
 	public enum Phase {
 		MORNING("§e🌅 ПОДЪЁМ И ПЕРЕКЛИЧКА", false, false),
-		MORNING_WORK("§c⛏ УТРЕННЯЯ РАБОТА (Уголь / Рельсы)", true, false),
-		LUNCH("§a🍲 ОБЕД (Столовая / Магазин)", false, false),
-		EVENING_WORK("§c🛤 ВЕЧЕРНЯЯ РАБОТА (Уголь / Рельсы)", true, false),
-		DINNER("§a🥣 УЖИН (Свободный час)", false, false),
+		MORNING_WORK("§c⛏ УТРЕННЯЯ РАБОТА (Уголь / Рельсы / Фонари)", true, false),
+		LUNCH("§a🍲 ОБЕД (Кухня / Магазин)", false, false),
+		EVENING_WORK("§c🛤 ВЕЧЕРНЯЯ РАБОТА (Уголь / Рельсы / Фонари)", true, false),
+		DINNER("§a🥣 УЖИН (Припасы и паёк)", false, false),
 		SMOKE_BREAK("§7🚬 ПЕРЕКУР (Двор / Диалоги)", false, false),
 		SLEEP("§9🌙 ОТБОЙ (Всем спать в барак!)", false, true);
 

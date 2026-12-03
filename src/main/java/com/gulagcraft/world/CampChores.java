@@ -33,7 +33,7 @@ public final class CampChores {
 	private CampChores() {}
 
 	public static void tick(ServerWorld world, GulagCampState camp) {
-		station(world, camp.campCenter.add(KITCHEN), Blocks.SMOKER, "КУХНЯ", "1 уголь + 4 снега", "Сдача и паёк", "Обед / ужин");
+		station(world, camp.campCenter.add(KITCHEN), Blocks.SMOKER, "КУХНЯ", "Уголь + 4 снежка", "Сдача и паёк", "Обед / ужин");
 		station(world, camp.campCenter.add(WORKSHOP), Blocks.BLAST_FURNACE, "МАСТЕРСКАЯ", "2 самородка", "Обмен на реле", "В рабочую смену");
 		station(world, camp.campCenter.add(WEST_LIGHT), Blocks.LODESTONE, "ЗАПАДНЫЙ ПОСТ", "Реле → молоток", "Затем восточный", "В рабочую смену");
 		station(world, camp.campCenter.add(EAST_LIGHT), Blocks.LODESTONE, "ВОСТОЧНЫЙ ПОСТ", "Реле → молоток", "Две точки", "В рабочую смену");
@@ -82,7 +82,7 @@ public final class CampChores {
 		if (workshop) {
 			if ((camp.choreFlags & 3) == 3) return say(player, "Оба фонаря работают. Следующий наряд завтра.");
 			if (!held.isOf(Items.IRON_NUGGET) || held.getCount() < 2)
-				return say(player, "Держи в руке 2 железных самородка. Отсюда бери реле для двух фонарей.");
+				return say(player, "Нужны 2 железных самородка. Возьми их из общего склада (Shift + ПКМ по ящику шпал).");
 			held.decrement(2);
 			ItemStack relay = new ItemStack(Items.REDSTONE_TORCH);
 			relay.set(DataComponentTypes.CUSTOM_NAME, RELAY);
