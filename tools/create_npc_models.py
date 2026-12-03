@@ -107,7 +107,7 @@ def design(role):
 def uv(mat):
     if mat == 'portrait': return (0,0)
     idx = SWATCHES.index(mat)
-    return (64 + idx%6*32, idx//6*32)
+    return (64 + idx%6*32, 64 + idx//6*32)
 
 def export_game():
     from PIL import Image
@@ -128,19 +128,22 @@ def export_game():
               '        switch (kind) {']
     for i in range(4): lines.append(f'            case {i} -> role{i}(root);')
     lines += ['            default -> throw new IllegalArgumentException("Unknown camp NPC: " + kind);',
-              '        }', '        return TexturedModelData.of(data, 256, 64);', '    }']
+              '        }', '        return TexturedModelData.of(data, 256, 128);', '    }']
     for i,role in enumerate(ROLES):
         lines += ['',f'    private static void role{i}(ModelPartData root) {{']
         for bone,name,mat,xyz,size,rot in design(i):
             u,v = uv(mat)
             transform = 'ModelTransform.NONE' if not any(rot) else f'ModelTransform.of({fs((*xyz,*map(math.radians,rot)))})'
             origin = xyz if not any(rot) else (0,0,0)
+            if i == 1 and mat == 'portrait':
+                origin = tuple(x*4 for x in origin)
+                size = tuple(x*4 for x in size)
             lines.append(f'        root.getChild("{bone}").addChild("{name}", ModelPartBuilder.create().uv({u}, {v})'
                          f'.cuboid({fs((*origin,*size))}), {transform});')
         lines.append('    }')
         source = Image.open(assets/f'{role}.png').convert('RGBA')
-        canvas = Image.new('RGBA',(256,64))
-        canvas.paste(source.crop((0,0,64,64)),(0,0))
+        canvas = Image.new('RGBA',(256,128))
+        canvas.paste(source.crop((0,0,128 if i == 1 else 64,64)),(0,0))
         rng = random.Random(1717+i)
         for mat,color in zip(SWATCHES,PALETTES[i]):
             u,v = uv(mat)
@@ -182,11 +185,12 @@ def export_blender():
             obj.location=basis@(Vector(PIVOTS[bone])+Vector(xyz)+rotation@offset)/16+Vector((0,0,1.5))
             obj.rotation_euler=(basis@rotation@basis.inverted()).to_euler()
             obj.scale=(size[0]/16,size[2]/16,size[1]/16)
-            obj.data.materials.append(palette['skin' if mat=='portrait' else mat])
+            obj.data.materials.append(palette['skin'] if mat == 'portrait' else palette[mat])
             if mat == 'portrait':
                 image = bpy.data.images.load(str(ROOT/f'src/main/resources/assets/gulagcraft/textures/entity/{role}.png'))
                 image.pack()
-                face_material = palette['skin']
+                face_material = palette['skin'].copy()
+                obj.data.materials[0] = face_material
                 face_material.use_nodes = True
                 texture = face_material.node_tree.nodes.new('ShaderNodeTexImage')
                 texture.image = image
@@ -199,7 +203,7 @@ def export_blender():
                         # The front of the Minecraft head occupies (8,8) through (16,16).
                         u = 8 + (vertex.x+.5)*8
                         v = 8 + (.5-vertex.z)*8
-                        obj.data.uv_layers.active.data[loop].uv = (u/width, 1-v/height)
+                        obj.data.uv_layers.active.data[loop].uv = (u*(4 if i == 1 else 1)/width, 1-v*(4 if i == 1 else 1)/height)
     bpy.ops.object.camera_add(location=(4.2,8,3.25))
     camera=bpy.context.object
     camera.rotation_euler=(Vector((2.16,0,1.02))-camera.location).to_track_quat('-Z','Y').to_euler()
