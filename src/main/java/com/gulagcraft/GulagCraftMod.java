@@ -30,6 +30,7 @@ import com.gulagcraft.world.CampChores;
 import com.gulagcraft.world.GulagCampState;
 import com.gulagcraft.world.RailConstruction;
 import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
@@ -43,6 +44,7 @@ import net.minecraft.block.entity.SignBlockEntity;
 import net.minecraft.block.entity.ChestBlockEntity;
 import net.minecraft.block.entity.SignText;
 import net.minecraft.entity.EntityType;
+import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.ItemEntity;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.effect.StatusEffects;
@@ -180,8 +182,21 @@ public class GulagCraftMod implements ModInitializer {
 				state.campCenter = center;
 				state.markDirty();
 				player.requestTeleport(center.getX() + 0.5, center.getY() + 1.0, center.getZ() + 4.0);
-				player.sendMessage(Text.literal("§4§l[ЛАГЕРЬ «ВОРКУТА-1»] §fДобро пожаловать на перевоспитание! Загляни в барак (СЗ) за киркой и робой."), false);
+				player.sendMessage(Text.literal("§4§l[ЛАГЕРЬ «ВОРКУТА-1»] §fДобро пожаловать. Общий барак находится на северо-западе."), false);
 			}
+			if (state.issuedStarterKits.add(player.getUuid())) {
+				issueCampKit(player);
+				state.markDirty();
+			}
+		});
+
+		ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> {
+			// Fabric also reports transfers that create a new player without a death.
+			if (alive) return;
+			GulagCampState state = GulagCampState.getServerState(newPlayer.getServer().getOverworld());
+			if (!state.campBuilt) return;
+			issueCampKit(newPlayer);
+			if (state.issuedStarterKits.add(newPlayer.getUuid())) state.markDirty();
 		});
 
 		// Обработка казино
@@ -811,6 +826,34 @@ public class GulagCraftMod implements ModInitializer {
 			sign.markDirty();
 			world.updateListeners(signPos, signState, signState, 3);
 		}
+	}
+
+	private static void issueCampKit(ServerPlayerEntity player) {
+		boolean hasPickaxe = player.getInventory().main.stream().anyMatch(stack -> stack.getItem() instanceof PickaxeItem)
+				|| player.getOffHandStack().getItem() instanceof PickaxeItem;
+		if (!hasPickaxe) player.getInventory().offerOrDrop(new ItemStack(ModItems.GULAG_PICKAXE));
+
+		equipCampClothing(player, EquipmentSlot.HEAD, ModItems.USHANKA_HAT);
+		equipCampClothing(player, EquipmentSlot.CHEST, ModItems.PRISON_ROBE);
+
+		int rations = player.getInventory().main.stream().filter(stack -> stack.isOf(ModItems.BALANDA)).mapToInt(ItemStack::getCount).sum();
+		if (player.getOffHandStack().isOf(ModItems.BALANDA)) rations += player.getOffHandStack().getCount();
+		if (rations < 3) player.getInventory().offerOrDrop(new ItemStack(ModItems.BALANDA, 3 - rations));
+		player.sendMessage(Text.literal("§7[ЛАГЕРЬ] §fПроверь личный комплект: кирка, роба, ушанка и три порции баланды."), false);
+	}
+
+	private static void equipCampClothing(ServerPlayerEntity player, EquipmentSlot slot, Item clothes) {
+		if (!player.getEquippedStack(slot).isEmpty()) return;
+		for (ItemStack stack : player.getInventory().main) {
+			if (!stack.isOf(clothes)) continue;
+			player.equipStack(slot, stack.split(1));
+			return;
+		}
+		if (player.getOffHandStack().isOf(clothes)) {
+			player.equipStack(slot, player.getOffHandStack().split(1));
+			return;
+		}
+		player.equipStack(slot, new ItemStack(clothes));
 	}
 
 	public static int countLaborDays(ServerPlayerEntity player) {

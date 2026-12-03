@@ -225,14 +225,10 @@ public class CampBuilder {
 		world.setBlockState(origin.add(6, 0, 3), Blocks.BARREL.getDefaultState(), 3);
 		world.setBlockState(origin.add(6, 0, 5), Blocks.SPRUCE_SLAB.getDefaultState(), 3);
 
-		// Сундук с начальным инвентарём каторжника
+		// Общий запас рельсов в бараке.
 		BlockPos chestPos = origin.add(5, 0, 1);
 		world.setBlockState(chestPos, Blocks.CHEST.getDefaultState(), 3);
 		if (world.getBlockEntity(chestPos) instanceof ChestBlockEntity chest) {
-			chest.setStack(0, new ItemStack(ModItems.GULAG_PICKAXE, 1));
-			chest.setStack(1, new ItemStack(ModItems.PRISON_ROBE, 1));
-			chest.setStack(2, new ItemStack(ModItems.USHANKA_HAT, 1));
-			chest.setStack(3, new ItemStack(ModItems.BALANDA, 3));
 			chest.setStack(4, new ItemStack(Items.RAIL, 16));
 			chest.markDirty();
 		}

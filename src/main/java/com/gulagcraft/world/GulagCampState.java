@@ -25,6 +25,7 @@ public class GulagCampState extends PersistentState {
 	public long lastSupplyDay = -1;
 	public long choreDay = -1;
 	public int choreFlags;
+	public final Set<UUID> issuedStarterKits = new HashSet<>();
 	public final Set<UUID> mealClaims = new HashSet<>();
 	public int coalDelivered = 0;
 	public transient long lastRailNpcTick = -100;
@@ -52,6 +53,10 @@ public class GulagCampState extends PersistentState {
 		state.outpostZ = nbt.getInt("OutpostZ");
 		state.guardedOutpostZ = nbt.getInt("GuardedOutpostZ");
 		state.lastSupplyDay = nbt.contains("LastSupplyDay") ? nbt.getLong("LastSupplyDay") : -1;
+		for (String id : nbt.getCompound("IssuedStarterKits").getKeys()) {
+			try { state.issuedStarterKits.add(UUID.fromString(id)); }
+			catch (IllegalArgumentException ignored) { }
+		}
 		state.choreDay = nbt.contains("ChoreDay") ? nbt.getLong("ChoreDay") : -1;
 		state.choreFlags = nbt.getInt("ChoreFlags");
 		for (String id : nbt.getCompound("MealClaims").getKeys()) {
@@ -93,6 +98,9 @@ public class GulagCampState extends PersistentState {
 		nbt.putInt("OutpostZ", outpostZ);
 		nbt.putInt("GuardedOutpostZ", guardedOutpostZ);
 		nbt.putLong("LastSupplyDay", lastSupplyDay);
+		NbtCompound kits = new NbtCompound();
+		for (UUID id : issuedStarterKits) kits.putBoolean(id.toString(), true);
+		nbt.put("IssuedStarterKits", kits);
 		nbt.putLong("ChoreDay", choreDay);
 		nbt.putInt("ChoreFlags", choreFlags);
 		NbtCompound meals = new NbtCompound();
