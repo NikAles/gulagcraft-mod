@@ -14,6 +14,8 @@ public class ModSounds {
 	public static final SoundEvent DISTANT_WAR = register("distant_war");
 	public static final SoundEvent DISTANT_WORKERS = register("distant_workers");
 	public static final SoundEvent CAMP_WIND = register("camp_wind");
+	public static final SoundEvent SOVIET_ANTHEM = register("soviet_anthem");
+	public static final SoundEvent WORKYARD = register("workyard");
 
 	private static SoundEvent register(String name) {
 		Identifier id = Identifier.of(GulagCraftMod.MOD_ID, name);

@@ -1,5 +1,6 @@
 package com.gulagcraft.entity;
 
+import com.gulagcraft.GulagCraftMod;
 import com.gulagcraft.util.GulagSchedule;
 import com.gulagcraft.world.GulagCampState;
 import net.minecraft.entity.mob.PathAwareEntity;
@@ -12,6 +13,7 @@ import net.minecraft.world.World;
 final class CampWorkerRoutine {
 	static void tick(PathAwareEntity worker) {
 		if (!(worker.getWorld() instanceof ServerWorld world) || world.getRegistryKey() != World.OVERWORLD) return;
+		if (GulagCraftMod.isRollCall(world)) { worker.getNavigation().stop(); return; }
 		GulagCampState camp = GulagCampState.getServerState(world);
 		BlockPos activeBase = camp.outpostZ == 0 ? camp.campCenter : camp.campCenter.add(15, 0, camp.outpostZ);
 		if (!camp.campBuilt || (!worker.getBlockPos().isWithinDistance(camp.campCenter, 45) && !worker.getBlockPos().isWithinDistance(activeBase, 45))) return;

@@ -60,7 +60,7 @@ public class MilitaryVehicleEntity extends Entity {
 			if (this.age % 4 == 0) {
 				sw.spawnParticles(ParticleTypes.LARGE_SMOKE, this.getX(), this.getY() + 2.2, this.getZ(), 2, 0.3, 0.2, 0.3, 0.02);
 			}
-			if (this.age == 1 || this.age % 65 == 0) {
+			if (this.age == 1) {
 				SoundEvent s = this.isTank() ? ModSounds.TANK_DIESEL : ModSounds.TRUCK_DRIVE;
 				sw.playSound(null, this.getBlockPos(), s, SoundCategory.AMBIENT, 3.0f, 1.0f);
 			}

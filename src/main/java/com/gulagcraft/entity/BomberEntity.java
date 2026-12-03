@@ -38,7 +38,7 @@ public class BomberEntity extends Entity {
 		this.setPosition(this.getX() + vel.x, this.getY(), this.getZ() + vel.z);
 
 		if (!this.getWorld().isClient) {
-			if (this.age == 1 || this.age % 60 == 0) {
+			if (this.age == 1) {
 				this.getWorld().playSound(null, this.getBlockPos(), ModSounds.BOMBER_FLYBY, SoundCategory.AMBIENT, 3.8f, 0.95f);
 			}
 			if (this.age >= 150) {

@@ -27,6 +27,14 @@
     "subtitle": "subtitles.gulagcraft.camp_wind",
     "sounds": [{"name": "gulagcraft:camp_wind", "stream": true}]
   },
+  "soviet_anthem": {
+    "subtitle": "subtitles.gulagcraft.soviet_anthem",
+    "sounds": [{"name": "gulagcraft:soviet_anthem", "stream": true}]
+  },
+  "workyard": {
+    "subtitle": "subtitles.gulagcraft.factory_workers",
+    "sounds": ["gulagcraft:workyard_1", "gulagcraft:workyard_2", "gulagcraft:workyard_3"]
+  },
   "distant_workers": {
     "subtitle": "subtitles.gulagcraft.factory_workers",
     "sounds": ["gulagcraft:distant_worker_1", "gulagcraft:distant_worker_2", "gulagcraft:distant_worker_3"]

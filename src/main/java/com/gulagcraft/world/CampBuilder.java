@@ -28,8 +28,8 @@ public class CampBuilder {
 	public static void expandCrew(ServerWorld world, GulagCampState camp) {
 		BlockPos c = camp.campCenter;
 		int current = world.getEntitiesByClass(PrisonerEntity.class, new Box(c).expand(34), e -> e.isAlive()).size();
-		for (int z = -10; z <= 20 && current < 16; z += 3) for (int x : new int[]{-10, -6, 4, 12, 20}) {
-			if (current >= 16) break;
+		for (int z = -10; z <= 20 && current < 26; z += 3) for (int x : new int[]{-10, -6, 4, 12, 20}) {
+			if (current >= 26) break;
 			BlockPos pos = c.add(x, 0, z);
 			if (!world.getBlockState(pos).isAir() || !world.getBlockState(pos.up()).isAir()
 					|| !world.getBlockState(pos.down()).isSolidBlock(world, pos.down())
@@ -38,6 +38,7 @@ public class CampBuilder {
 			if (p != null) { p.refreshPositionAndAngles(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, 0, 0); world.spawnEntity(p); current++; }
 		}
 		camp.crewExpanded = true;
+		camp.crewPopulationVersion = 2;
 		camp.markDirty();
 	}
 	public static void buildStarterCamp(ServerWorld world, BlockPos center) {
@@ -116,6 +117,7 @@ public class CampBuilder {
 		// 6. Рабочая зона 2: Строительство железной дороги (восток)
 		buildRailwaySite(world, new BlockPos(cx + 7, cy, cz + 2));
 		buildYardDetails(world, center);
+		buildWinterYard(world, center);
 
 		// 7. Центр двора: Бюст Вождя, Громкоговоритель и подпольное Казино
 		world.setBlockState(new BlockPos(cx, cy, cz - 2), Blocks.STONE_BRICKS.getDefaultState(), 3);
@@ -290,9 +292,11 @@ public class CampBuilder {
 				world.setBlockState(origin.add(part, 0, dz), ModBlocks.RAIL_WORK.getDefaultState().with(RailWorkBlock.PART, part).with(RailWorkBlock.STEP, 5), 3);
 			}
 		}
-		BlockPos railChest = origin.add(-1, 0, 0);
+		BlockPos railChest = origin.add(-1, -2, 0);
 		world.setBlockState(railChest, Blocks.CHEST.getDefaultState(), 3);
-		world.setBlockState(origin.add(-2, 0, 0), ModBlocks.SUPPLY_CRATE.getDefaultState(), 3);
+		world.setBlockState(origin.add(-4, 0, 0), ModBlocks.SLEEPER_CRATE.getDefaultState(), 3);
+		world.setBlockState(origin.add(-3, 0, 0), ModBlocks.RAIL_CRATE.getDefaultState(), 3);
+		world.setBlockState(origin.add(-2, 0, 0), ModBlocks.FASTENER_CRATE.getDefaultState(), 3);
 		if (world.getBlockEntity(railChest) instanceof ChestBlockEntity chest) {
 			chest.setStack(0, new ItemStack(Items.IRON_PICKAXE));
 			chest.setStack(1, new ItemStack(ModItems.TRACK_HAMMER));
@@ -303,7 +307,7 @@ public class CampBuilder {
 			chest.setStack(6, new ItemStack(Items.IRON_NUGGET, 32));
 			chest.markDirty();
 		}
-		placeSign(world, origin.add(3, 0, 0), "§eЖЕЛЕЗНАЯ ДОРОГА", "ЯЩИК: НИЗ/ЦЕНТР/ВЕРХ", "ШПАЛА / РЕЛЬС / ГВОЗДИ", "РАБОТА ВПЕРЕДИ ПУТИ");
+		placeSign(world, origin.add(3, 0, 0), "§eЖЕЛЕЗНАЯ ДОРОГА", "ТРИ ЯЩИКА СЛЕВА", "ШПАЛЫ / РЕЛЬСЫ / ГВОЗДИ", "ВЗЯТЬ ПКМ ПУСТОЙ РУКОЙ");
 	}
 
 	private static void buildYardDetails(ServerWorld world, BlockPos c) {
@@ -342,6 +346,29 @@ public class CampBuilder {
 		world.setBlockState(c.add(-4, 0, 9), Blocks.SPRUCE_SLAB.getDefaultState(), 3);
 		world.setBlockState(c.add(-3, 0, 9), Blocks.SPRUCE_SLAB.getDefaultState(), 3);
 		world.setBlockState(c.add(4, 0, -11), Blocks.CAULDRON.getDefaultState(), 3);
+	}
+
+	private static void buildWinterYard(ServerWorld world, BlockPos c) {
+		// The rail, entrances and main path stay clear; edges carry irregular snow and shallow pits.
+		for (int[] d : new int[][]{{-9,2},{-7,3},{-8,5},{-5,16},{-3,17},{3,17},{12,19},{17,8},{19,9},{-19,10}}) {
+			BlockPos p = c.add(d[0], 0, d[1]);
+			if (world.getBlockState(p).isAir()) world.setBlockState(p, Blocks.SNOW.getDefaultState().with(net.minecraft.block.SnowBlock.LAYERS, 2 + Math.floorMod(d[0] + d[1], 4)), 3);
+		}
+		for (int[] d : new int[][]{{-7,11},{-4,19},{3,14},{12,21},{19,5}}) {
+			BlockPos p = c.add(d[0], -1, d[1]);
+			if (world.getBlockState(p.up()).isAir()) {
+				world.setBlockState(p, Blocks.AIR.getDefaultState(), 3);
+				world.setBlockState(p.down(), Blocks.COARSE_DIRT.getDefaultState(), 3);
+			}
+		}
+		// Flags and simple red-and-gold wall emblems, kept clear of doors and pathfinding.
+		for (int x : new int[]{-6, 6}) {
+			for (int y = 0; y < 5; y++) world.setBlockState(c.add(x, y, 1), Blocks.SPRUCE_FENCE.getDefaultState(), 3);
+			world.setBlockState(c.add(x + (x < 0 ? -1 : 1), 4, 1), Blocks.RED_WOOL.getDefaultState(), 3);
+			world.setBlockState(c.add(x + (x < 0 ? -1 : 1), 3, 1), Blocks.RED_WOOL.getDefaultState(), 3);
+		}
+		for (int x = 12; x <= 16; x++) for (int y = 1; y <= 3; y++)
+			world.setBlockState(c.add(x, y, -21), x == 14 && y == 2 ? Blocks.YELLOW_TERRACOTTA.getDefaultState() : Blocks.RED_WOOL.getDefaultState(), 3);
 	}
 
 	private static void placeBed(ServerWorld world, BlockPos footPos, Direction facing) {

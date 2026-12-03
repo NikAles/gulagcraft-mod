@@ -51,15 +51,17 @@ public final class RailConstruction {
 			camp.railSchema = 1;
 			camp.markDirty();
 		}
-		BlockPos originStore = c.add(6, 0, 2);
+		migrateDepot(world, c.add(6, 0, 2));
+		if (camp.outpostZ > 0) migrateDepot(world, c.add(14, 0, camp.outpostZ - 2));
+		BlockPos originStore = supplyStore(world, c.add(6, 0, 2));
 		if (!camp.nailSuppliesSeeded && loaded(world, originStore) && world.getBlockEntity(originStore) instanceof ChestBlockEntity chest) {
 			refill(chest, Items.IRON_NUGGET);
 			chest.markDirty();
 			camp.nailSuppliesSeeded = true;
 			camp.markDirty();
 		}
-		ensureCrate(world, c.add(5, 0, 2));
-		if (camp.outpostZ > 0) ensureCrate(world, c.add(13, 0, camp.outpostZ - 2));
+		ensureCrates(world, c.add(6, 0, 2));
+		if (camp.outpostZ > 0) ensureCrates(world, c.add(14, 0, camp.outpostZ - 2));
 		BlockPos coalBarrel = c.add(-11, 0, 6);
 		BlockPos support = c.add(-12, 0, 3);
 		if (loaded(world, support) && world.getBlockState(support).isAir()
@@ -73,7 +75,7 @@ public final class RailConstruction {
 		if (camp.outpostZ > 0 && camp.guardedOutpostZ != camp.outpostZ) ensureOutpostGuard(world, camp);
 		long day = world.getTime() / 24000L;
 		if (day > camp.lastSupplyDay) {
-			BlockPos store = camp.outpostZ == 0 ? c.add(6, 0, 2) : c.add(14, 0, camp.outpostZ - 2);
+			BlockPos store = supplyStore(world, camp.outpostZ == 0 ? c.add(6, 0, 2) : c.add(14, 0, camp.outpostZ - 2));
 			if (loaded(world, store) && world.getBlockEntity(store) instanceof ChestBlockEntity chest) {
 				refill(chest, Items.SPRUCE_PLANKS);
 				refill(chest, Items.RAIL);
@@ -85,11 +87,33 @@ public final class RailConstruction {
 		}
 	}
 
-	private static void ensureCrate(ServerWorld world, BlockPos pos) {
-		if (!loaded(world, pos) || !(world.getBlockEntity(pos.east()) instanceof ChestBlockEntity)) return;
-		BlockState state = world.getBlockState(pos);
-		if ((state.isAir() || state.isOf(Blocks.SNOW)) && world.getOtherEntities(null, new Box(pos), e -> e.isAlive()).isEmpty())
-			world.setBlockState(pos, ModBlocks.SUPPLY_CRATE.getDefaultState(), 3);
+	public static BlockPos supplyStore(ServerWorld world, BlockPos oldPosition) {
+		return world.getBlockEntity(oldPosition.down(2)) instanceof ChestBlockEntity ? oldPosition.down(2) : oldPosition;
+	}
+
+	private static void migrateDepot(ServerWorld world, BlockPos oldPosition) {
+		if (!loaded(world, oldPosition) || world.getBlockEntity(oldPosition.down(2)) instanceof ChestBlockEntity) return;
+		if (!(world.getBlockEntity(oldPosition) instanceof ChestBlockEntity source)) return;
+		BlockPos underground = oldPosition.down(2);
+		BlockState ground = world.getBlockState(underground);
+		if (!(ground.isAir() || ground.isOf(Blocks.DIRT) || ground.isOf(Blocks.STONE) || ground.isOf(Blocks.SNOW_BLOCK) || ground.isOf(Blocks.GRAVEL))) return;
+		world.setBlockState(underground, Blocks.CHEST.getDefaultState(), 3);
+		if (!(world.getBlockEntity(underground) instanceof ChestBlockEntity destination)) return;
+		for (int i = 0; i < source.size(); i++) { destination.setStack(i, source.getStack(i).copy()); source.setStack(i, ItemStack.EMPTY); }
+		destination.markDirty(); source.markDirty();
+		world.setBlockState(oldPosition, Blocks.AIR.getDefaultState(), 3);
+	}
+
+	private static void ensureCrates(ServerWorld world, BlockPos oldStore) {
+		if (!(world.getBlockEntity(supplyStore(world, oldStore)) instanceof ChestBlockEntity)) return;
+		net.minecraft.block.Block[] crates = {ModBlocks.SLEEPER_CRATE, ModBlocks.RAIL_CRATE, ModBlocks.FASTENER_CRATE};
+		for (int i = 0; i < 3; i++) {
+			BlockPos pos = oldStore.add(i - 3, 0, 0);
+			if (!loaded(world, pos)) continue;
+			BlockState state = world.getBlockState(pos);
+			if ((state.isAir() || state.isOf(Blocks.SNOW) || state.isOf(ModBlocks.SUPPLY_CRATE)) && world.getOtherEntities(null, new Box(pos), e -> e.isAlive()).isEmpty())
+				world.setBlockState(pos, crates[i].getDefaultState(), 3);
+		}
 	}
 
 	private static boolean loaded(ServerWorld world, BlockPos p) {
@@ -168,6 +192,10 @@ public final class RailConstruction {
 	private static void buildOutpost(ServerWorld world, GulagCampState camp) {
 		int z = camp.railFront;
 		BlockPos corner = camp.campCenter.add(12, 0, z - 4);
+		BlockPos depot = camp.campCenter.add(14, -2, z - 2);
+		BlockState depotGround = world.getBlockState(depot);
+		if (!(depotGround.isAir() || depotGround.isOf(Blocks.DIRT) || depotGround.isOf(Blocks.STONE)
+				|| depotGround.isOf(Blocks.SNOW_BLOCK) || depotGround.isOf(Blocks.GRAVEL))) return;
 		// Only build on clear, solid terrain. The player can clear obstructions.
 		for (int x = 0; x <= 6; x++) for (int dz = 0; dz <= 6; dz++) {
 			BlockPos p = corner.add(x, 0, dz);
@@ -187,8 +215,8 @@ public final class RailConstruction {
 		}
 		for (int x : new int[]{0, 6}) for (int dz : new int[]{0, 6}) for (int y = 0; y < 4; y++)
 			world.setBlockState(corner.add(x, y, dz), Blocks.SPRUCE_LOG.getDefaultState(), 3);
-		world.setBlockState(camp.campCenter.add(14, 0, z - 2), Blocks.CHEST.getDefaultState(), 3);
-		if (world.getBlockEntity(camp.campCenter.add(14, 0, z - 2)) instanceof ChestBlockEntity chest) {
+		world.setBlockState(camp.campCenter.add(14, -2, z - 2), Blocks.CHEST.getDefaultState(), 3);
+		if (world.getBlockEntity(camp.campCenter.add(14, -2, z - 2)) instanceof ChestBlockEntity chest) {
 			chest.setStack(0, new ItemStack(Items.SPRUCE_PLANKS, 24));
 			chest.setStack(1, new ItemStack(Items.RAIL, 24));
 			chest.setStack(2, new ItemStack(ModItems.TRACK_HAMMER));
@@ -205,7 +233,7 @@ public final class RailConstruction {
 			world.setBlockState(foot, bed.with(BedBlock.PART, BedPart.FOOT), 3);
 			world.setBlockState(foot.south(), bed.with(BedBlock.PART, BedPart.HEAD), 3);
 		}
-		for (int x : new int[]{1, 2, 4, 5}) {
+		for (int x : new int[]{0, 1, 2, 3, 4, 5, 6}) {
 			MobEntity worker = ModEntities.PRISONER.create(world);
 			if (worker != null) { worker.refreshPositionAndAngles(corner.getX() + x + 0.5, corner.getY() + 1, corner.getZ() + 5.5, 0, 0); world.spawnEntity(worker); }
 		}

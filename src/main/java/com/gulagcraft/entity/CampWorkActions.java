@@ -4,6 +4,7 @@ import com.gulagcraft.block.ModBlocks;
 import com.gulagcraft.block.RailWorkBlock;
 import com.gulagcraft.item.ModItems;
 import com.gulagcraft.world.GulagCampState;
+import com.gulagcraft.world.RailConstruction;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.entity.EquipmentSlot;
@@ -61,7 +62,7 @@ final class CampWorkActions {
 			BlockState state = world.getBlockState(start.add(part, 0, 0));
 			if (!state.isOf(ModBlocks.RAIL_WORK) || state.get(RailWorkBlock.STEP) != step) return false;
 		}
-		BlockPos store = camp.outpostZ == 0 ? camp.campCenter.add(6, 0, 2) : camp.campCenter.add(14, 0, camp.outpostZ - 2);
+		BlockPos store = RailConstruction.supplyStore(world, camp.outpostZ == 0 ? camp.campCenter.add(6, 0, 2) : camp.campCenter.add(14, 0, camp.outpostZ - 2));
 		if (!(world.getBlockEntity(store) instanceof Inventory supplies)) return false;
 		Item material = step == 0 ? Items.SPRUCE_PLANKS : step == 1 ? Items.RAIL : step == 2 ? Items.IRON_NUGGET : null;
 		if (material != null && !takeOne(supplies, material)) return false;

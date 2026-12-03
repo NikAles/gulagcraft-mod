@@ -23,6 +23,7 @@ public class GulagCampState extends PersistentState {
 	public transient long lastRailNpcTick = -100;
 	public transient long lastCoalNpcTick = -100;
 	public boolean crewExpanded = false;
+	public int crewPopulationVersion = 0;
 	public int railSchema = 0;
 	public boolean nailSuppliesSeeded = false;
 	public int mineStrain = 0;
@@ -44,6 +45,7 @@ public class GulagCampState extends PersistentState {
 		state.lastSupplyDay = nbt.contains("LastSupplyDay") ? nbt.getLong("LastSupplyDay") : -1;
 		state.coalDelivered = nbt.getInt("CoalDelivered");
 		state.crewExpanded = nbt.getBoolean("CrewExpanded");
+		state.crewPopulationVersion = nbt.getInt("CrewPopulationVersion");
 		state.railSchema = nbt.getInt("RailSchema");
 		state.nailSuppliesSeeded = nbt.getBoolean("NailSuppliesSeeded");
 		state.mineStrain = nbt.getInt("MineStrain");
@@ -76,6 +78,7 @@ public class GulagCampState extends PersistentState {
 		nbt.putLong("LastSupplyDay", lastSupplyDay);
 		nbt.putInt("CoalDelivered", coalDelivered);
 		nbt.putBoolean("CrewExpanded", crewExpanded);
+		nbt.putInt("CrewPopulationVersion", crewPopulationVersion);
 		nbt.putInt("RailSchema", railSchema);
 		nbt.putBoolean("NailSuppliesSeeded", nailSuppliesSeeded);
 		nbt.putInt("MineStrain", mineStrain);

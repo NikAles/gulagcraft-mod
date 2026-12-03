@@ -20,6 +20,11 @@ models = {
    box([1,13,1],[15,16,4],'wood'),box([0,0,0],[5,2,5],'bolt'),box([11,0,0],[16,2,5],'bolt'),
    box([3,10,1],[6,13,4],'dark'),box([10,10,1],[13,13,4],'dark')],
 }
+shell = [box([0,0,0],[16,1,16],'dark'),box([0,15,0],[16,16,16],'dark'),
+         box([0,1,0],[1,15,16],'wood'),box([15,1,0],[16,15,16],'wood'),box([1,1,15],[15,15,16],'dark')]
+models['sleeper_crate'] = shell + [box([2,y,3],[14,y+2,12],'wood') for y in (2,5,8,11)]
+models['rail_crate'] = shell + [box([2,y,3],[14,y+1,5],'metal') for y in (2,5,8,11)] + [box([2,y,9],[14,y+1,11],'metal') for y in (3,6,9,12)]
+models['fastener_crate'] = shell + [box([2,2,2],[14,4,14],'bolt'),box([3,4,3],[13,11,13],'wood'),box([4,11,4],[12,14,12],'metal')]
 for name, elements in models.items():
     (root/'models/block'/f'{name}.json').write_text(json.dumps({'textures':textures,'elements':elements},indent=2)+'\n')
     (root/'blockstates'/f'{name}.json').write_text(json.dumps({'variants':{'':{'model':'gulagcraft:block/'+name}}},indent=2)+'\n')

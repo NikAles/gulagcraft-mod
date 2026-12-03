@@ -48,5 +48,9 @@
   "item.gulagcraft.carry_nails": "Fasteners",
   "block.gulagcraft.supply_crate": "Supply rack",
   "block.gulagcraft.mine_support": "Mine support",
-  "subtitles.gulagcraft.camp_wind": "Wind howls beyond the walls"
+  "subtitles.gulagcraft.camp_wind": "Wind howls beyond the walls",
+  "block.gulagcraft.sleeper_crate": "Sleeper crate",
+  "block.gulagcraft.rail_crate": "Rail crate",
+  "block.gulagcraft.fastener_crate": "Fastener crate",
+  "subtitles.gulagcraft.soviet_anthem": "Anthem plays in the distance"
 }

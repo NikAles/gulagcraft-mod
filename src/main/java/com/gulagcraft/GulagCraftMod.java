@@ -10,6 +10,7 @@ import com.gulagcraft.entity.ModEntities;
 import com.gulagcraft.entity.WardenGuardEntity;
 import com.gulagcraft.entity.CampVendorEntity;
 import com.gulagcraft.entity.ShtefanovEntity;
+import com.gulagcraft.entity.PrisonerEntity;
 import com.gulagcraft.item.LeafletItem;
 import com.gulagcraft.item.ModArmorMaterials;
 import com.gulagcraft.item.ModItems;
@@ -89,13 +90,14 @@ public class GulagCraftMod implements ModInitializer {
 	private static final Map<UUID, BlockPos> LAST_CARRY_POSITION = new HashMap<>();
 	private static final Map<UUID, Long> RAIL_LAST_HIT = new HashMap<>();
 	private static long urgentRailWorkUntil = 0;
+	private static long rollCallUntil = 0;
 
 	private static int leafletTickCounter = 0;
 	private static int standTickCounter = 60;
 	private static int bomberTickCounter = 300;
 	private static int vehicleTickCounter = 180;
 	private static int distantEventCounter = 120;
-	private static int windCounter = 500;
+	private static int windCounter = 1800;
 	private static int railDecayCounter = 0;
 	private static GulagSchedule.Phase lastPhase = null;
 
@@ -257,7 +259,9 @@ public class GulagCraftMod implements ModInitializer {
 				}
 				return ActionResult.SUCCESS;
 			}
-			if (hand == Hand.MAIN_HAND && world.getBlockState(hitResult.getBlockPos()).isOf(ModBlocks.SUPPLY_CRATE)) {
+			BlockState clicked = world.getBlockState(hitResult.getBlockPos());
+			if (hand == Hand.MAIN_HAND && (clicked.isOf(ModBlocks.SUPPLY_CRATE) || clicked.isOf(ModBlocks.SLEEPER_CRATE)
+					|| clicked.isOf(ModBlocks.RAIL_CRATE) || clicked.isOf(ModBlocks.FASTENER_CRATE))) {
 				if (world.isClient) return ActionResult.SUCCESS;
 				if (player instanceof ServerPlayerEntity sp && world instanceof ServerWorld sw) takeSupply(sp, sw, hitResult);
 				return ActionResult.SUCCESS;
@@ -371,7 +375,7 @@ public class GulagCraftMod implements ModInitializer {
 			ServerWorld overworld = server.getOverworld();
 			GulagCampState campState = GulagCampState.getServerState(overworld);
 			List<ServerPlayerEntity> players = server.getPlayerManager().getPlayerList();
-			if (campState.campBuilt && !campState.crewExpanded && !players.isEmpty() && overworld.getTime() % 100 == 0
+			if (campState.campBuilt && (!campState.crewExpanded || campState.crewPopulationVersion < 2) && !players.isEmpty() && overworld.getTime() % 100 == 0
 					&& players.stream().anyMatch(p -> p.getWorld() == overworld && p.getBlockPos().isWithinDistance(campState.campCenter, 32))) {
 				CampBuilder.expandCrew(overworld, campState);
 			}
@@ -403,7 +407,13 @@ public class GulagCraftMod implements ModInitializer {
 			// Проверка смены фазы распорядка дня
 			GulagSchedule.Phase phase = GulagSchedule.getPhase(overworld.getTimeOfDay());
 			if (lastPhase != phase && !players.isEmpty()) {
+				boolean startRollCall = phase == GulagSchedule.Phase.MORNING && lastPhase != null;
 				lastPhase = phase;
+				if (startRollCall && campState.campBuilt) {
+					formRollCall(overworld, campState, players);
+					BlockPos speaker = campState.campCenter.add(0, 4, -25);
+					overworld.playSound(null, speaker, ModSounds.SOVIET_ANTHEM, SoundCategory.RECORDS, 4.0f, 1.0f);
+				}
 				server.getPlayerManager().broadcast(Text.literal("§e[РАСПОРЯДОК] §fНачалась фаза: " + phase.title), false);
 				if (phase.workShift || phase == GulagSchedule.Phase.MORNING) {
 					for (ServerPlayerEntity p : players) {
@@ -492,12 +502,12 @@ public class GulagCraftMod implements ModInitializer {
 			}
 
 			if (!players.isEmpty()) {
-				if (++windCounter >= 760) {
+				if (++windCounter >= 1800) {
 					windCounter = 0;
 					List<ServerPlayerEntity> local = players.stream().filter(p -> p.getWorld() == overworld).toList();
 					if (!local.isEmpty()) {
 						ServerPlayerEntity listener = local.get(overworld.random.nextInt(local.size()));
-						overworld.playSound(null, listener.getBlockPos(), ModSounds.CAMP_WIND, SoundCategory.AMBIENT, 1.2f, 1.0f);
+						overworld.playSound(null, listener.getBlockPos(), ModSounds.CAMP_WIND, SoundCategory.AMBIENT, 5.0f, 1.0f);
 					}
 				}
 				// 1. Листовки с неба (каждые 6 секунд)
@@ -585,17 +595,20 @@ public class GulagCraftMod implements ModInitializer {
 
 				// 5. ВНЕШНИЙ ИВЕНТ: Выстрелы и ругань/крики реальных заводчан вдалеке
 				distantEventCounter++;
-				if (distantEventCounter >= 340) {
+				if (distantEventCounter >= 700 + overworld.random.nextInt(300)) {
 					distantEventCounter = 0;
 					ServerPlayerEntity target = players.get(overworld.random.nextInt(players.size()));
 					double ang = overworld.random.nextDouble() * Math.PI * 2.0;
-					double dist = 28.0 + overworld.random.nextDouble() * 18.0;
+					double dist = 22.0 + overworld.random.nextDouble() * 10.0;
 					BlockPos soundPos = target.getBlockPos().add((int) (Math.cos(ang) * dist), 2, (int) (Math.sin(ang) * dist));
-					if (overworld.random.nextBoolean()) {
+					int ambientPick = overworld.random.nextInt(4);
+					if (ambientPick == 0) {
 						overworld.playSound(null, soundPos, ModSounds.DISTANT_WAR, SoundCategory.AMBIENT, 2.4f, 0.95f);
-					} else {
+					} else if (ambientPick == 1) {
 						// Recorded human voice, emitted from a point beyond the yard.
 						overworld.playSound(null, soundPos, ModSounds.DISTANT_WORKERS, SoundCategory.AMBIENT, 2.4f, 1.0f);
+					} else {
+						overworld.playSound(null, soundPos, ModSounds.WORKYARD, SoundCategory.AMBIENT, 2.4f, 1.0f);
 					}
 				}
 			}
@@ -608,6 +621,40 @@ public class GulagCraftMod implements ModInitializer {
 		GUARD_WARNED.remove(player.getUuid());
 		for (WardenGuardEntity guard : world.getEntitiesByClass(WardenGuardEntity.class, player.getBoundingBox().expand(40), g -> g.getTarget() == player))
 			guard.releaseSupervision(player);
+	}
+
+	public static boolean isRollCall(ServerWorld world) {
+		return world.getTime() < rollCallUntil;
+	}
+
+	private static void formRollCall(ServerWorld world, GulagCampState camp, List<ServerPlayerEntity> players) {
+		List<net.minecraft.entity.Entity> participants = new ArrayList<>();
+		for (ServerPlayerEntity player : players) if (player.getWorld() == world && !player.isSpectator() && camp.getQuestStage(player.getUuid()) < 5) participants.add(player);
+		Set<UUID> seen = new HashSet<>();
+		BlockPos base = camp.campCenter;
+		List<BlockPos> centres = new ArrayList<>();
+		centres.add(base);
+		if (camp.outpostZ > 0) centres.add(base.add(15, 0, camp.outpostZ));
+		for (BlockPos centre : centres) {
+			for (PrisonerEntity worker : world.getEntitiesByClass(PrisonerEntity.class, new Box(centre).expand(34), e -> e.isAlive()))
+				if (seen.add(worker.getUuid())) participants.add(worker);
+			for (ShtefanovEntity worker : world.getEntitiesByClass(ShtefanovEntity.class, new Box(centre).expand(34), e -> e.isAlive()))
+				if (seen.add(worker.getUuid())) participants.add(worker);
+		}
+		int index = 0;
+		for (int z = 10; z <= 24 && index < participants.size(); z += 2) for (int x = -10; x <= 10 && index < participants.size(); x += 4) {
+			BlockPos p = base.add(x, 0, z);
+			if (!world.getBlockState(p).isAir() || !world.getBlockState(p.up()).isAir() || !world.getBlockState(p.down()).isSolidBlock(world, p.down())) continue;
+			if (!world.getOtherEntities(null, new Box(p).expand(0.3), e -> e.isAlive()).isEmpty()) continue;
+			net.minecraft.entity.Entity entity = participants.get(index++);
+			entity.requestTeleport(p.getX() + 0.5, p.getY(), p.getZ() + 0.5);
+			if (entity instanceof ServerPlayerEntity player) {
+				IDLE_TICKS.put(player.getUuid(), 0);
+				stopGuardPursuit(world, player);
+				player.sendMessage(Text.literal("§e[ПЕРЕКЛИЧКА] §fВсе в строй!"), false);
+			}
+		}
+		rollCallUntil = world.getTime() + 200;
 	}
 
 	private static WardenGuardEntity findObservingGuard(ServerWorld world, ServerPlayerEntity player) {
@@ -638,19 +685,33 @@ public class GulagCraftMod implements ModInitializer {
 	private static void takeSupply(ServerPlayerEntity player, ServerWorld world, BlockHitResult hit) {
 		GulagCampState camp = GulagCampState.getServerState(player.getServer().getOverworld());
 		BlockPos pos = hit.getBlockPos();
-		BlockPos original = camp.campCenter.add(5, 0, 2);
-		BlockPos forward = camp.campCenter.add(13, 0, camp.outpostZ - 2);
-		if (!camp.campBuilt || (!pos.equals(original) && (camp.outpostZ == 0 || !pos.equals(forward)))) return;
+		BlockPos original = camp.campCenter.add(6, 0, 2);
+		BlockPos forward = camp.campCenter.add(14, 0, camp.outpostZ - 2);
+		BlockPos oldStore = null;
+		for (BlockPos depot : new BlockPos[]{original, forward}) {
+			if (depot.equals(forward) && camp.outpostZ == 0) continue;
+			if (pos.getY() == depot.getY() && pos.getZ() == depot.getZ() && pos.getX() >= depot.getX() - 3 && pos.getX() <= depot.getX() - 1) { oldStore = depot; break; }
+		}
+		if (!camp.campBuilt || oldStore == null) return;
+		BlockPos stockPos = RailConstruction.supplyStore(world, oldStore);
+		if (!(world.getBlockEntity(stockPos) instanceof ChestBlockEntity chest)) {
+			player.sendMessage(Text.literal("§cСклад пока недоступен."), true); return;
+		}
+		if (player.isSneaking() && world.getBlockState(pos).isOf(ModBlocks.SLEEPER_CRATE)) {
+			player.openHandledScreen(chest);
+			return;
+		}
 		if (!player.getMainHandStack().isEmpty() || carryingMaterial(player)) {
 			player.sendMessage(Text.literal("§eОсвободи руку и отнеси предыдущую деталь: переносить можно по одной."), true);
 			return;
 		}
-		if (!(world.getBlockEntity(pos.east()) instanceof Inventory chest)) {
-			player.sendMessage(Text.literal("§cРядом нет ящика с запасами."), true); return;
+		int kind = pos.getX() - oldStore.getX() + 3;
+		if (world.getBlockState(pos).isOf(ModBlocks.SUPPLY_CRATE)) {
+			double height = hit.getPos().y - pos.getY();
+			kind = height < 0.34 ? 0 : height < 0.67 ? 1 : 2;
 		}
-		double height = hit.getPos().y - pos.getY();
-		Item stock = height < 0.34 ? Items.SPRUCE_PLANKS : height < 0.67 ? Items.RAIL : Items.IRON_NUGGET;
-		Item carried = height < 0.34 ? ModItems.CARRY_SLEEPER : height < 0.67 ? ModItems.CARRY_RAIL : ModItems.CARRY_NAILS;
+		Item stock = kind == 0 ? Items.SPRUCE_PLANKS : kind == 1 ? Items.RAIL : Items.IRON_NUGGET;
+		Item carried = kind == 0 ? ModItems.CARRY_SLEEPER : kind == 1 ? ModItems.CARRY_RAIL : ModItems.CARRY_NAILS;
 		for (int i = 0; i < chest.size(); i++) {
 			ItemStack stack = chest.getStack(i);
 			if (stack.isOf(stock)) {
@@ -662,7 +723,7 @@ public class GulagCraftMod implements ModInitializer {
 				return;
 			}
 		}
-		player.sendMessage(Text.literal("§cМатериал закончился. Запасы в соседнем сундуке пополняются каждый день."), true);
+		player.sendMessage(Text.literal("§cМатериал закончился. Запасы склада пополняются каждый день."), true);
 	}
 
 	private static void upgradeOldWorksite(ServerWorld world, GulagCampState camp) {

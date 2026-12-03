@@ -148,10 +148,10 @@ public class GulagCraftClient implements ClientModInitializer {
 
 			// 3. Тяжёлые металлические звуки и звуки работающего завода вдалеке
 			factorySoundTimer++;
-			if (factorySoundTimer >= 220 + rand.nextInt(160)) {
+			if (factorySoundTimer >= 90 + rand.nextInt(120)) {
 				factorySoundTimer = 0;
 				double angle = rand.nextDouble() * Math.PI * 2.0;
-				double dist = 14.0 + rand.nextDouble() * 12.0;
+				double dist = 22.0 + rand.nextDouble() * 12.0;
 				double sx = client.player.getX() + Math.cos(angle) * dist;
 				double sz = client.player.getZ() + Math.sin(angle) * dist;
 				double sy = client.player.getY() + (rand.nextDouble() - 0.5) * 6.0;
@@ -161,12 +161,12 @@ public class GulagCraftClient implements ClientModInitializer {
 				float pitch;
 				switch (pick) {
 					case 0 -> { sound = SoundEvents.BLOCK_ANVIL_LAND; pitch = 0.25f + rand.nextFloat() * 0.1f; }
-					case 1 -> { sound = SoundEvents.ENTITY_IRON_GOLEM_HURT; pitch = 0.28f + rand.nextFloat() * 0.1f; }
+					case 1 -> { sound = SoundEvents.BLOCK_ANVIL_PLACE; pitch = 0.28f + rand.nextFloat() * 0.1f; }
 					case 2 -> { sound = SoundEvents.BLOCK_PISTON_EXTEND; pitch = 0.30f + rand.nextFloat() * 0.1f; }
 					case 3 -> { sound = SoundEvents.BLOCK_IRON_DOOR_CLOSE; pitch = 0.32f + rand.nextFloat() * 0.12f; }
 					default -> { sound = SoundEvents.BLOCK_CHAIN_BREAK; pitch = 0.35f + rand.nextFloat() * 0.1f; }
 				}
-				client.world.playSound(sx, sy, sz, sound, SoundCategory.AMBIENT, 0.9f, pitch, true);
+				client.world.playSound(sx, sy, sz, sound, SoundCategory.AMBIENT, 2.2f, pitch, true);
 			}
 
 			droneSoundTimer++;

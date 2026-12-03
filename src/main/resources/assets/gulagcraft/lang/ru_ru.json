@@ -48,5 +48,9 @@
   "item.gulagcraft.carry_nails": "Ящик креплений",
   "block.gulagcraft.supply_crate": "Ящик снабжения",
   "block.gulagcraft.mine_support": "Шахтная крепь",
-  "subtitles.gulagcraft.camp_wind": "Ветер воет за стенами"
+  "subtitles.gulagcraft.camp_wind": "Ветер воет за стенами",
+  "block.gulagcraft.sleeper_crate": "Ящик со шпалами",
+  "block.gulagcraft.rail_crate": "Ящик с рельсами",
+  "block.gulagcraft.fastener_crate": "Ящик с креплениями",
+  "subtitles.gulagcraft.soviet_anthem": "Гимн звучит вдали"
 }
