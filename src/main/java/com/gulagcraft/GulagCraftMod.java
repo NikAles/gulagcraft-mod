@@ -26,6 +26,7 @@ import com.gulagcraft.network.SpinCasinoPayload;
 import com.gulagcraft.sound.ModSounds;
 import com.gulagcraft.util.GulagSchedule;
 import com.gulagcraft.world.CampBuilder;
+import com.gulagcraft.world.CampChores;
 import com.gulagcraft.world.GulagCampState;
 import com.gulagcraft.world.RailConstruction;
 import net.fabricmc.api.ModInitializer;
@@ -245,6 +246,9 @@ public class GulagCraftMod implements ModInitializer {
 		// Укладка рельсов на стройке железной дороги: сброс простоя +2 Трудодня
 		UseBlockCallback.EVENT.register((player, world, hand, hitResult) -> {
 			BlockPos struck = hitResult.getBlockPos();
+			if (hand == Hand.MAIN_HAND && player instanceof ServerPlayerEntity sp && world instanceof ServerWorld sw
+					&& world.getRegistryKey() == World.OVERWORLD && CampChores.interact(sw, GulagCampState.getServerState(sw), sp, struck))
+				return ActionResult.SUCCESS;
 			boolean timberRepair = world.getBlockState(struck).isOf(Blocks.STRIPPED_SPRUCE_LOG) && player.getMainHandStack().isOf(ModItems.TRACK_HAMMER);
 			if (hand == Hand.MAIN_HAND && (world.getBlockState(struck).isOf(ModBlocks.MINE_SUPPORT) || timberRepair)) {
 				if (world.isClient) return ActionResult.SUCCESS;
@@ -384,6 +388,7 @@ public class GulagCraftMod implements ModInitializer {
 			ServerWorld overworld = server.getOverworld();
 			GulagCampState campState = GulagCampState.getServerState(overworld);
 			List<ServerPlayerEntity> players = server.getPlayerManager().getPlayerList();
+			if (campState.campBuilt && !players.isEmpty() && overworld.getTime() % 40 == 0) CampChores.tick(overworld, campState);
 			if (campState.campBuilt && (!campState.crewExpanded || campState.crewPopulationVersion < 2) && !players.isEmpty() && overworld.getTime() % 100 == 0
 					&& players.stream().anyMatch(p -> p.getWorld() == overworld && p.getBlockPos().isWithinDistance(campState.campCenter, 32))) {
 				CampBuilder.expandCrew(overworld, campState);
@@ -814,6 +819,11 @@ public class GulagCraftMod implements ModInitializer {
 			if (s.isOf(ModItems.LABOR_DAY)) total += s.getCount();
 		}
 		return total;
+	}
+
+	public static void creditCampChore(ServerWorld world, ServerPlayerEntity player) {
+		IDLE_TICKS.put(player.getUuid(), 0);
+		stopGuardPursuit(world, player);
 	}
 
 	public static void giveLaborDays(net.minecraft.entity.player.PlayerEntity player, int amount) {

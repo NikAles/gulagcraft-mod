@@ -8,6 +8,8 @@ import net.minecraft.world.PersistentState;
 import net.minecraft.world.PersistentStateManager;
 
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.Map;
 import java.util.UUID;
 
@@ -21,6 +23,9 @@ public class GulagCampState extends PersistentState {
 	public int outpostZ = 0;
 	public int guardedOutpostZ = 0;
 	public long lastSupplyDay = -1;
+	public long choreDay = -1;
+	public int choreFlags;
+	public final Set<UUID> mealClaims = new HashSet<>();
 	public int coalDelivered = 0;
 	public transient long lastRailNpcTick = -100;
 	public transient long lastCoalNpcTick = -100;
@@ -47,6 +52,12 @@ public class GulagCampState extends PersistentState {
 		state.outpostZ = nbt.getInt("OutpostZ");
 		state.guardedOutpostZ = nbt.getInt("GuardedOutpostZ");
 		state.lastSupplyDay = nbt.contains("LastSupplyDay") ? nbt.getLong("LastSupplyDay") : -1;
+		state.choreDay = nbt.contains("ChoreDay") ? nbt.getLong("ChoreDay") : -1;
+		state.choreFlags = nbt.getInt("ChoreFlags");
+		for (String id : nbt.getCompound("MealClaims").getKeys()) {
+			try { state.mealClaims.add(UUID.fromString(id)); }
+			catch (IllegalArgumentException ignored) { }
+		}
 		state.coalDelivered = nbt.getInt("CoalDelivered");
 		state.crewExpanded = nbt.getBoolean("CrewExpanded");
 		state.crewPopulationVersion = nbt.getInt("CrewPopulationVersion");
@@ -82,6 +93,11 @@ public class GulagCampState extends PersistentState {
 		nbt.putInt("OutpostZ", outpostZ);
 		nbt.putInt("GuardedOutpostZ", guardedOutpostZ);
 		nbt.putLong("LastSupplyDay", lastSupplyDay);
+		nbt.putLong("ChoreDay", choreDay);
+		nbt.putInt("ChoreFlags", choreFlags);
+		NbtCompound meals = new NbtCompound();
+		for (UUID id : mealClaims) meals.putBoolean(id.toString(), true);
+		nbt.put("MealClaims", meals);
 		nbt.putInt("CoalDelivered", coalDelivered);
 		nbt.putBoolean("CrewExpanded", crewExpanded);
 		nbt.putInt("CrewPopulationVersion", crewPopulationVersion);

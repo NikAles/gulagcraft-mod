@@ -37,6 +37,13 @@ def design(role):
         head('visor','boot',(-4.15,-7.5,-7),(8.3,.55,3.3),(12,0,0))
         head('cockade','brass',(-.65,-9.35,-4.95),(1.3,1.35,.45))
         head('cockade_center','red',(-.27,-9.05,-5.03),(.54,.69,.16))
+        head('visor_lip','leather',(-3.7,-6.93,-6.77),(7.4,.28,1.15),(12,0,0))
+        head('turned_collar','fur',(-4.5,-1.7,2.6),(9,2.4,2))
+        head('jaw','skin',(-3.2,-1.8,-3.86),(6.4,2.05,6.3))
+        head('scarf','fur',(-3.6,-.68,-3.2),(7.2,1.95,6.4))
+        for side in (-1,1):
+            head('visor_hinge_'+str(side),'brass',(side*4.33-.25,-7.72,-3.25),(.5,.52,.62))
+            head('temple_'+str(side),'shade',(side*3.7-.32,-6.37,-3.32),(.64,2.42,1.57))
     else:
         head('cap_crown','fur',(-4.35,-9.6,-4.35),(8.7,2.7,8.7))
         head('cap_fold','shade',(-4.2,-8.35,-4.6),(8.4,1.4,.8))
@@ -77,6 +84,17 @@ def design(role):
         body('belt','leather',(-5,7.6,-2.96),(10,1.2,5.92))
         body('buckle','brass',(-.9,7.55,-3.38),(1.8,1.25,.55))
         body('belt_pouch','shade',(-5.8,7.55,-.55),(2.15,3.55,3.0))
+        body('pouch_flap','leather',(-5.89,7.53,-.78),(2.32,.82,3.4))
+        body('pouch_stud','brass',(-5.11,8.15,-.99),(.53,.49,.3))
+        body('back_yoke','quilt',(-4.5,.65,2.53),(9,2.25,.67))
+        body('back_belt','shade',(-2.5,6.25,2.62),(5,1.17,.76))
+        for side in (-1,1):
+            body('greatcoat_tail_'+str(side),'coat',(side*2.38-2.2,10.4,1.45),(4.4,4.5,1.43),(-10,0,side*3))
+            body('turned_lapel_'+str(side),'fur',(side*1.39-.64,1.17,-3.25),(1.28,4.45,.76),(0,0,side*29))
+            body('belt_loop_'+str(side),'steel',(side*3.13-.18,7.34,-3.06),(.36,1.68,.37))
+        body('keys_top','brass',(3.63,8.2,-3.05),(1.15,.38,.55))
+        for i in range(3):
+            body('key_'+str(i),'steel',(3.73+.36*i,8.55,-3.1),(.21,1.65-i*.24,.31),(0,0,(i-1)*9))
     if role == 2:
         body('apron_bib','canvas',(-2.85,2.7,-3.36),(5.7,4.7,.55))
         body('apron_skirt','canvas',(-3.95,7.1,-3.52),(7.9,5.3,.67),(-5,0,0))
@@ -94,12 +112,19 @@ def design(role):
         if guard:
             part(arm,'epaulette','red',(x-1.52,-2.42,-1.7),(3.04,.58,3.4))
             part(arm,'rank_pip','brass',(x-.35,-2.68,-.46),(.7,.4,.85))
+            part(arm,'sleeve_braid','red',(x-1.83,7.45,-2.16),(3.66,.45,4.32))
+            part(arm,'glove_plate','leather',(x-1.22,9.13,1.4),(2.44,1.28,.56))
+            part(arm,'cuff_button','brass',(x-.31,8.15,-2.28),(.62,.62,.32))
         leg = label+'_leg'
         part(leg,'trousers','shade',(-1.97,0,-2),(3.94,8.25,4))
         part(leg,'knee','coat',(-1.68,4.5,-2.26),(3.36,2.25,.56))
         part(leg,'boot_shaft','boot',(-2.02,7.15,-2.02),(4.04,3.55,4.04))
         part(leg,'boot_toe','leather',(-2.07,9.68,-3.31),(4.14,1.88,5.62))
         part(leg,'sole','boot',(-2.17,11.47,-3.45),(4.34,.53,5.86))
+        if guard:
+            part(leg,'boot_gaiter','boot',(-2.06,5.95,-2.07),(4.12,1.8,4.14))
+            part(leg,'ankle_strap','leather',(-2.13,8.02,-2.15),(4.26,.81,4.3))
+            part(leg,'ankle_buckle','brass',(1.82,8,-1.7),(.45,.88,.99))
         for i in range(3):
             part(leg,'lace_'+str(i),'trim',(-.98,8.08+i*.57,-2.19),(1.96,.16,.22))
     return pieces
