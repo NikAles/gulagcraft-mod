@@ -15,6 +15,8 @@ public class GulagCampState extends PersistentState {
 	public boolean campBuilt = false;
 	public boolean railUpgraded = false;
 	public boolean constructionReady = false;
+	public int approachBuilt = 0;
+	public boolean mineOpened = false;
 	public int railFront = 18;
 	public int outpostZ = 0;
 	public int guardedOutpostZ = 0;
@@ -39,6 +41,8 @@ public class GulagCampState extends PersistentState {
 		state.campBuilt = nbt.getBoolean("CampBuilt");
 		state.railUpgraded = nbt.getBoolean("RailUpgraded");
 		state.constructionReady = nbt.getBoolean("ConstructionReady");
+		state.approachBuilt = nbt.getInt("ApproachBuilt");
+		state.mineOpened = nbt.getBoolean("MineOpened");
 		state.railFront = nbt.contains("RailFront") ? nbt.getInt("RailFront") : 18;
 		state.outpostZ = nbt.getInt("OutpostZ");
 		state.guardedOutpostZ = nbt.getInt("GuardedOutpostZ");
@@ -72,6 +76,8 @@ public class GulagCampState extends PersistentState {
 		nbt.putBoolean("CampBuilt", campBuilt);
 		nbt.putBoolean("RailUpgraded", railUpgraded);
 		nbt.putBoolean("ConstructionReady", constructionReady);
+		nbt.putInt("ApproachBuilt", approachBuilt);
+		nbt.putBoolean("MineOpened", mineOpened);
 		nbt.putInt("RailFront", railFront);
 		nbt.putInt("OutpostZ", outpostZ);
 		nbt.putInt("GuardedOutpostZ", guardedOutpostZ);

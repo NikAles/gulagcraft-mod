@@ -381,7 +381,7 @@ public class CampBuilder {
 		world.setBlockState(footPos.offset(facing), head, 3);
 	}
 
-	private static void placeSign(ServerWorld world, BlockPos pos, String l0, String l1, String l2, String l3) {
+	static void placeSign(ServerWorld world, BlockPos pos, String l0, String l1, String l2, String l3) {
 		BlockState state = Blocks.OAK_SIGN.getDefaultState();
 		world.setBlockState(pos, state, 3);
 		if (world.getBlockEntity(pos) instanceof SignBlockEntity sign) {

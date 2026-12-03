@@ -15,6 +15,7 @@ public class ModSounds {
 	public static final SoundEvent DISTANT_WORKERS = register("distant_workers");
 	public static final SoundEvent CAMP_WIND = register("camp_wind");
 	public static final SoundEvent SOVIET_ANTHEM = register("soviet_anthem");
+	public static final SoundEvent INDUSTRIAL_DISTANCE = register("industrial_distance");
 	public static final SoundEvent WORKYARD = register("workyard");
 
 	private static SoundEvent register(String name) {

@@ -227,6 +227,10 @@ public class GulagCraftMod implements ModInitializer {
 						stopGuardPursuit(sw, player);
 						giveLaborDays(player, 1);
 						player.sendMessage(Text.literal("§a+1 Трудодень §7(добыча угля)"), true);
+						if (camp.mineStrain == 4) {
+							sw.playSound(null, pos, SoundEvents.BLOCK_WOOD_BREAK, SoundCategory.BLOCKS, 1.2f, 0.55f);
+							player.sendMessage(Text.literal("§eСтойки трещат. Ударь молотком по бревну входной рамы (ПКМ)."), true);
+						}
 						if (camp.mineStrain >= 6) {
 							player.addStatusEffect(new StatusEffectInstance(StatusEffects.MINING_FATIGUE, 160, 0));
 							player.addStatusEffect(new StatusEffectInstance(StatusEffects.BLINDNESS, 50, 0));
@@ -240,11 +244,16 @@ public class GulagCraftMod implements ModInitializer {
 
 		// Укладка рельсов на стройке железной дороги: сброс простоя +2 Трудодня
 		UseBlockCallback.EVENT.register((player, world, hand, hitResult) -> {
-			if (hand == Hand.MAIN_HAND && world.getBlockState(hitResult.getBlockPos()).isOf(ModBlocks.MINE_SUPPORT)) {
+			BlockPos struck = hitResult.getBlockPos();
+			boolean timberRepair = world.getBlockState(struck).isOf(Blocks.STRIPPED_SPRUCE_LOG) && player.getMainHandStack().isOf(ModItems.TRACK_HAMMER);
+			if (hand == Hand.MAIN_HAND && (world.getBlockState(struck).isOf(ModBlocks.MINE_SUPPORT) || timberRepair)) {
 				if (world.isClient) return ActionResult.SUCCESS;
 				if (player instanceof ServerPlayerEntity sp && world instanceof ServerWorld sw) {
 					GulagCampState camp = GulagCampState.getServerState(sw);
-					if (camp.campBuilt && hitResult.getBlockPos().equals(camp.campCenter.add(-12, 0, 3))) {
+					BlockPos local = struck.subtract(camp.campCenter);
+					boolean frame = timberRepair && (local.getX() == -19 || local.getX() == -15) && local.getZ() == 5 && local.getY() >= 0 && local.getY() <= 3;
+					if (!frame && timberRepair) return ActionResult.PASS;
+					if (camp.campBuilt && (frame || struck.equals(camp.campCenter.add(-12, 0, 3)))) {
 						if (!sp.getMainHandStack().isOf(ModItems.TRACK_HAMMER)) sp.sendMessage(Text.literal("§eДля укрепления стойки нужен путевой молоток."), true);
 						else if (camp.mineStrain < 4) sp.sendMessage(Text.literal("§7Крепь пока держится."), true);
 						else {
@@ -393,7 +402,7 @@ public class GulagCraftMod implements ModInitializer {
 					if (entry.getValue() <= overworld.getTime()) {
 						BlockPos p = entry.getKey();
 						if (overworld.getChunkManager().isChunkLoaded(p.getX() >> 4, p.getZ() >> 4)
-								&& overworld.getBlockState(p).isAir()
+								&& (overworld.getBlockState(p).isAir() || overworld.getBlockState(p).isOf(Blocks.SNOW))
 								&& overworld.getOtherEntities(null, new Box(p), e -> e.isAlive()).isEmpty()) {
 							overworld.setBlockState(p, Blocks.COAL_ORE.getDefaultState(), 3);
 							it.remove();

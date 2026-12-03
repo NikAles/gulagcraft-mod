@@ -25,6 +25,16 @@ public final class RailConstruction {
 
 	public static void tick(ServerWorld world, GulagCampState camp) {
 		BlockPos c = camp.campCenter;
+		extendApproach(world, camp);
+		openMine(world, camp);
+		BlockPos coalBarrel = c.add(-11, 0, 6);
+		BlockPos support = c.add(-12, 0, 3);
+		if (loaded(world, support) && world.getBlockState(support).isReplaceable()
+				&& world.getOtherEntities(null, new Box(support), e -> e.isAlive()).isEmpty())
+			world.setBlockState(support, ModBlocks.MINE_SUPPORT.getDefaultState(), 3);
+		if (loaded(world, coalBarrel) && world.getBlockState(coalBarrel).isReplaceable()
+				&& world.getOtherEntities(null, new Box(coalBarrel), e -> e.isAlive()).isEmpty())
+			world.setBlockState(coalBarrel, Blocks.BARREL.getDefaultState(), 3);
 		if ((!camp.constructionReady && !loaded(world, c.add(7, 0, 2))) || !loaded(world, c.add(9, 0, camp.railFront))) return;
 		if (!camp.constructionReady) {
 			// Existing workstations are completed track when upgrading an older world.
@@ -62,14 +72,8 @@ public final class RailConstruction {
 		}
 		ensureCrates(world, c.add(6, 0, 2));
 		if (camp.outpostZ > 0) ensureCrates(world, c.add(14, 0, camp.outpostZ - 2));
-		BlockPos coalBarrel = c.add(-11, 0, 6);
-		BlockPos support = c.add(-12, 0, 3);
-		if (loaded(world, support) && world.getBlockState(support).isAir()
-				&& world.getOtherEntities(null, new Box(support), e -> e.isAlive()).isEmpty())
-			world.setBlockState(support, ModBlocks.MINE_SUPPORT.getDefaultState(), 3);
-		if (loaded(world, coalBarrel) && world.getBlockState(coalBarrel).isAir()
-				&& world.getOtherEntities(null, new Box(coalBarrel), e -> e.isAlive()).isEmpty())
-			world.setBlockState(coalBarrel, Blocks.BARREL.getDefaultState(), 3);
+		for (int z = camp.railFront; z <= camp.railFront + 12; z++)
+			for (int x = 7; x <= 9; x++) grade(world, c.add(x, 0, z));
 		ensureFront(world, camp);
 		if (camp.railFront >= 42 && camp.railFront - Math.max(18, camp.outpostZ) >= 24) buildOutpost(world, camp);
 		if (camp.outpostZ > 0 && camp.guardedOutpostZ != camp.outpostZ) ensureOutpostGuard(world, camp);
@@ -85,6 +89,78 @@ public final class RailConstruction {
 				camp.markDirty();
 			}
 		}
+	}
+
+	private static void extendApproach(ServerWorld world, GulagCampState camp) {
+		for (int n = 0; n < 16 && camp.approachBuilt < 384; n++) {
+			int z = 1 - camp.approachBuilt;
+			BlockPos start = camp.campCenter.add(7, 0, z);
+			if (!loaded(world, start) || !loaded(world, start.east(2))) return;
+			for (int part = 0; part < 3; part++) {
+				BlockPos p = start.east(part);
+				if (part == 2 && z >= -21 && z <= -13 && world.getBlockState(p).isOf(Blocks.OAK_PLANKS)
+						&& (world.getBlockState(p.east()).isAir() || world.getBlockState(p.east()).isOf(Blocks.OAK_PLANKS))) {
+					world.setBlockState(p.east(), Blocks.OAK_PLANKS.getDefaultState(), 3);
+					world.setBlockState(p, Blocks.AIR.getDefaultState(), 3);
+				}
+				if (z == -25 && part == 0 && world.getBlockState(p).isOf(Blocks.STRIPPED_SPRUCE_LOG)
+						&& world.getBlockState(p.up()).isOf(Blocks.SPRUCE_FENCE)) {
+					world.setBlockState(p.up(), Blocks.AIR.getDefaultState(), 3);
+					world.setBlockState(p, Blocks.AIR.getDefaultState(), 3);
+				}
+				grade(world, p);
+				if (world.getBlockState(p).isReplaceable())
+					world.setBlockState(p, ModBlocks.RAIL_WORK.getDefaultState().with(RailWorkBlock.PART, part).with(RailWorkBlock.STEP, 5), 3);
+			}
+			camp.approachBuilt++;
+			camp.markDirty();
+		}
+	}
+
+	private static boolean earth(BlockState state) {
+		return state.isOf(Blocks.DIRT) || state.isOf(Blocks.GRASS_BLOCK) || state.isOf(Blocks.STONE)
+				|| state.isOf(Blocks.SNOW_BLOCK) || state.isOf(Blocks.GRAVEL) || state.isOf(Blocks.PODZOL);
+	}
+
+	private static void grade(ServerWorld world, BlockPos p) {
+		if (!loaded(world, p)) return;
+		for (int y = 0; y <= 2; y++) {
+			BlockPos cut = p.up(y);
+			if (earth(world.getBlockState(cut)) || world.getBlockState(cut).isOf(Blocks.SNOW))
+				world.setBlockState(cut, Blocks.AIR.getDefaultState(), 3);
+		}
+		for (int depth = 1; depth <= 12; depth++) {
+			BlockPos fill = p.down(depth);
+			BlockState ground = world.getBlockState(fill);
+			if (depth == 1 && earth(ground) && !ground.isOf(Blocks.GRAVEL)) world.setBlockState(fill, Blocks.GRAVEL.getDefaultState(), 3);
+			if (!ground.isReplaceable()) break;
+			world.setBlockState(fill, Blocks.GRAVEL.getDefaultState(), 3);
+		}
+	}
+
+	private static void openMine(ServerWorld world, GulagCampState camp) {
+		if (camp.mineOpened) return;
+		BlockPos c = camp.campCenter;
+		for (int x : new int[]{-19,-15}) for (int z : new int[]{-1,5}) if (!loaded(world,c.add(x,0,z))) return;
+		for (int z = -1; z <= 5; z++) for (int x = -19; x <= -15; x++) for (int y = 0; y <= 3; y++) {
+			BlockPos p = c.add(x,y,z);
+			BlockState old = world.getBlockState(p);
+			if (!old.isAir() && !old.isOf(Blocks.SNOW) && !old.isOf(Blocks.COAL_ORE) && !old.isOf(Blocks.STONE)) continue;
+			boolean frame = z == 5 || z == 2 || z == -1;
+			BlockState next = Blocks.AIR.getDefaultState();
+			if (frame && (x == -19 || x == -15 || y == 3)) next = Blocks.STRIPPED_SPRUCE_LOG.getDefaultState();
+			else if (y == 3) next = Blocks.SPRUCE_PLANKS.getDefaultState();
+			else if (x == -19 || x == -15 || z == -1) next = Blocks.COAL_ORE.getDefaultState();
+			camp.coalRegrowth.remove(p);
+			world.setBlockState(p,next,3);
+		}
+		BlockPos lamp = c.add(-17,2,2);
+		if (world.getBlockState(lamp).isAir()) world.setBlockState(lamp,Blocks.LANTERN.getDefaultState().with(net.minecraft.block.LanternBlock.HANGING,true),3);
+		BlockPos board = c.add(-19,0,6);
+		if (world.getBlockState(board).isReplaceable())
+			CampBuilder.placeSign(world, board, "ЗАБОЙ № 4", "Кирка — жила", "Молоток — рама", "8 угля — в бочку");
+		camp.mineOpened = true;
+		camp.markDirty();
 	}
 
 	public static BlockPos supplyStore(ServerWorld world, BlockPos oldPosition) {
@@ -192,6 +268,7 @@ public final class RailConstruction {
 	private static void buildOutpost(ServerWorld world, GulagCampState camp) {
 		int z = camp.railFront;
 		BlockPos corner = camp.campCenter.add(12, 0, z - 4);
+		for (int x = 0; x <= 6; x++) for (int dz = 0; dz <= 6; dz++) grade(world, corner.add(x, 0, dz));
 		BlockPos depot = camp.campCenter.add(14, -2, z - 2);
 		BlockState depotGround = world.getBlockState(depot);
 		if (!(depotGround.isAir() || depotGround.isOf(Blocks.DIRT) || depotGround.isOf(Blocks.STONE)
